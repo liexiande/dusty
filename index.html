@@ -86,40 +86,19 @@
       transition: opacity 0.35s ease, visibility 0.35s ease;
       touch-action: pan-y;
     }
-
-    /* Admin Modal Overlay */
-    #admin-modal {
-      transition: opacity 0.25s ease, visibility 0.25s ease;
-    }
   </style>
 </head>
 <body class="font-sans antialiased selection:bg-gold/30">
 
-  <!-- NAVIGATION BAR (GALLERY MODE) -->
+  <!-- NAVIGATION BAR -->
   <nav id="navbar" class="fixed top-0 left-0 right-0 z-40 transition-all duration-500 px-5 md:px-12 py-4 flex items-center justify-between text-white">
-    <button
-      type="button"
-      onclick="handleBrandSecretTap()"
-      title="Double/Multi-tap for studio tools"
-      class="font-serif text-xl md:text-3xl tracking-widest uppercase font-medium truncate max-w-[55vw] text-left cursor-pointer focus:outline-none"
-      id="brand-title"
-    >
+    <a href="#" class="font-serif text-xl md:text-3xl tracking-widest uppercase font-medium truncate max-w-[55vw]" id="brand-title">
       ATELIER DÉCOR
-    </button>
+    </a>
 
     <div id="nav-links" class="hidden lg:flex items-center space-x-7 text-xs tracking-[0.2em] uppercase"></div>
 
     <div class="flex items-center space-x-2">
-      <!-- Tombol admin hanya muncul jika URL memakai ?admin=1 atau sudah unlock PIN -->
-      <button
-        id="nav-admin-btn"
-        type="button"
-        onclick="openAdminAccess()"
-        class="hidden text-[11px] tracking-[0.16em] uppercase border border-current/70 px-3.5 py-2 rounded-full hover:bg-white hover:text-charcoal transition"
-      >
-        Admin
-      </button>
-
       <button
         type="button"
         onclick="startPresentationMode()"
@@ -230,15 +209,15 @@
         <button type="button" onclick="refreshCurrentSource()" class="border border-stone/30 px-4 py-2 rounded hover:border-white hover:text-white transition">
           Re-Scan Current
         </button>
-        <button type="button" onclick="openAdminAccess()" class="border border-stone/20 text-stone/60 px-4 py-2 rounded hover:border-white hover:text-white transition">
-          Source Admin
-        </button>
+        <a href="./admin.html" class="border border-stone/30 px-4 py-2 rounded hover:border-white hover:text-white transition">
+          Admin Portal
+        </a>
       </div>
     </div>
   </footer>
 
   <!-- ===================================================================== -->
-  <!-- MODE 1: CLEAN FULLSCREEN PRESENTATION VIEW (SWIPE + SLIDESHOW)        -->
+  <!-- CLEAN FULLSCREEN PRESENTATION VIEW (SWIPE + SLIDESHOW)              -->
   <!-- ===================================================================== -->
   <div id="presentation-overlay" class="fixed inset-0 z-50 bg-[#141312] opacity-0 invisible flex flex-col justify-between p-3 sm:p-6 md:p-8 text-white select-none">
     <!-- Top Bar Minimal -->
@@ -290,97 +269,8 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODE 2: HIDDEN ADMIN DASHBOARD MODAL (PIN PROTECTED)                  -->
-  <!-- ===================================================================== -->
-  <div id="admin-modal" class="fixed inset-0 z-50 bg-charcoal/70 backdrop-blur-sm opacity-0 invisible flex items-center justify-center p-4">
-    <div class="bg-sand text-charcoal border border-taupe/25 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-
-      <!-- Modal Header -->
-      <div class="px-6 py-4 bg-stone/70 border-b border-taupe/20 flex items-center justify-between">
-        <div>
-          <span class="text-[10px] tracking-[0.25em] uppercase text-taupe block">Studio Source Manager</span>
-          <h3 class="font-serif text-2xl">Google Drive Collections Admin</h3>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-lock-admin" type="button" onclick="lockAdminSession()" class="hidden text-[11px] tracking-[0.15em] uppercase border border-taupe/35 px-3 py-1.5 rounded-full hover:border-charcoal transition">
-            Lock
-          </button>
-          <button type="button" onclick="closeAdminModal()" class="p-2 rounded-full hover:bg-stone transition" title="Close">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Step A: PIN Gate -->
-      <div id="admin-pin-gate" class="p-8 md:p-12 text-center space-y-5 my-auto">
-        <span class="text-[11px] tracking-[0.25em] uppercase text-taupe block">Protected Access</span>
-        <h4 class="font-serif text-3xl">Masukkan PIN Admin</h4>
-        <p class="text-xs text-taupe max-w-sm mx-auto">
-          Panel ini disembunyikan saat presentasi klien. Masukkan PIN untuk mengelola link folder Google Drive.
-        </p>
-
-        <form onsubmit="verifyAdminPin(event)" class="max-w-xs mx-auto space-y-3">
-          <input
-            id="admin-pin-input"
-            type="password"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="••••"
-            class="w-full text-center tracking-[0.5em] text-lg bg-white border border-taupe/35 focus:border-charcoal focus:outline-none rounded-lg px-4 py-3"
-          >
-          <p id="admin-pin-error" class="text-xs text-red-700 hidden">PIN salah. Silakan coba lagi.</p>
-          <button type="submit" class="w-full text-xs tracking-[0.2em] uppercase bg-charcoal text-white py-3 rounded-lg hover:bg-taupe transition">
-            Unlock Admin
-          </button>
-        </form>
-      </div>
-
-      <!-- Step B: Admin Workspace (Lazy Loaded Only When Unlocked) -->
-      <div id="admin-content" class="hidden flex-1 overflow-y-auto p-6 space-y-8">
-
-        <!-- Form Tambah Link GDrive -->
-        <form id="admin-add-form" onsubmit="handleAdminAddSource(event)" class="bg-white/80 border border-taupe/20 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-3.5">
-          <div class="md:col-span-4">
-            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1">Label / Batch</label>
-            <input id="adm-label" type="text" placeholder="Contoh: Bandung Venues" class="w-full bg-sand border border-taupe/30 rounded-lg px-3 py-2 text-sm focus:border-charcoal focus:outline-none">
-          </div>
-          <div class="md:col-span-5">
-            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1">GDrive Folder Link / ID *</label>
-            <input id="adm-url" type="text" required placeholder="https://drive.google.com/drive/folders/..." class="w-full bg-sand border border-taupe/30 rounded-lg px-3 py-2 text-sm focus:border-charcoal focus:outline-none">
-          </div>
-          <div class="md:col-span-3">
-            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1">Catatan</label>
-            <input id="adm-note" type="text" placeholder="Indoor / Outdoor" class="w-full bg-sand border border-taupe/30 rounded-lg px-3 py-2 text-sm focus:border-charcoal focus:outline-none">
-          </div>
-          <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span id="admin-status-msg" class="text-xs text-taupe"></span>
-            <button id="adm-btn-add" type="submit" class="text-xs tracking-[0.2em] uppercase bg-charcoal text-white px-5 py-2.5 rounded-full hover:bg-taupe transition">
-              + Add &amp; Scan Folder
-            </button>
-          </div>
-        </form>
-
-        <!-- Daftar Link GDrive -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="font-serif text-xl">Daftar Link Google Drive</h4>
-            <button type="button" onclick="fetchAdminSources()" class="text-[11px] tracking-[0.18em] uppercase text-taupe hover:text-charcoal">
-              Refresh List
-            </button>
-          </div>
-          <div id="admin-sources-list" class="space-y-2.5"></div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
-    const ADMIN_PIN = '2026'; // Ganti PIN sesuai kebutuhan Anda
     const INITIAL_BATCH = 24;
 
     let sourcesMeta = [];
@@ -393,20 +283,7 @@
     let slideInterval = null;
     const venueLimits = {};
 
-    let isAdminUnlocked = false;
-    let adminLoadedOnce = false;
-    let brandTapCount = 0;
-    let brandTapTimer = null;
-
-    // =====================================================================
-    // 1. INITIALIZATION & ON-DEMAND GALLERY LOADING
-    // =====================================================================
     async function initGallery() {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('admin') === '1') {
-        document.getElementById('nav-admin-btn').classList.remove('hidden');
-      }
-
       const loader = document.getElementById('loader');
       const loaderText = document.getElementById('loader-text');
       loader.classList.remove('hidden');
@@ -426,7 +303,7 @@
           document.getElementById('portfolio-container').innerHTML = `
             <div class="py-20 text-center px-6">
               <p class="font-serif text-2xl mb-2">Belum Ada Koleksi Aktif</p>
-              <p class="text-xs tracking-wider uppercase text-taupe">Buka panel Admin untuk menambahkan link Google Drive.</p>
+              <p class="text-xs tracking-wider uppercase text-taupe">Buka Admin Portal untuk menambahkan link Google Drive.</p>
             </div>
           `;
           return;
@@ -718,7 +595,6 @@
       renderActiveView();
     }
 
-    // Parallax & Navbar Scroll
     window.addEventListener('scroll', () => {
       const scrollY = window.scrollY;
       const navbar = document.getElementById('navbar');
@@ -741,9 +617,7 @@
       });
     });
 
-    // =====================================================================
-    // 2. CLEAN PRESENTATION MODE (FULLSCREEN + SWIPE + SLIDESHOW)
-    // =====================================================================
+    // Clean Presentation Mode (Fullscreen + Swipe + Slideshow)
     function openPresentation(index) {
       if (visibleSlidesFlat.length === 0) return;
       currentSlideIndex = index;
@@ -841,196 +715,11 @@
 
     document.addEventListener('keydown', (e) => {
       const pres = document.getElementById('presentation-overlay');
-      if (!pres.classList.contains('invisible')) {
-        if (e.key === 'ArrowRight') nextSlide();
-        if (e.key === 'ArrowLeft') prevSlide();
-        if (e.key === 'Escape') closePresentation();
-        return;
-      }
-      if (e.key === 'Escape') {
-        closeAdminModal();
-      }
+      if (pres.classList.contains('invisible')) return;
+      if (e.key === 'ArrowRight') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 'Escape') closePresentation();
     });
-
-    // =====================================================================
-    // 3. HIDDEN ADMIN MODAL WITH PIN (LAZY FETCH WHEN UNLOCKED)
-    // =====================================================================
-    function handleBrandSecretTap() {
-      brandTapCount += 1;
-      clearTimeout(brandTapTimer);
-      brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 1400);
-
-      if (brandTapCount >= 5) {
-        brandTapCount = 0;
-        document.getElementById('nav-admin-btn').classList.remove('hidden');
-        openAdminAccess();
-      }
-    }
-
-    function openAdminAccess() {
-      const modal = document.getElementById('admin-modal');
-      modal.classList.remove('opacity-0', 'invisible');
-      document.body.style.overflow = 'hidden';
-
-      if (isAdminUnlocked) {
-        showAdminWorkspace();
-      } else {
-        document.getElementById('admin-pin-gate').classList.remove('hidden');
-        document.getElementById('admin-content').classList.add('hidden');
-        document.getElementById('btn-lock-admin').classList.add('hidden');
-        document.getElementById('admin-pin-error').classList.add('hidden');
-        const pinInput = document.getElementById('admin-pin-input');
-        pinInput.value = '';
-        setTimeout(() => pinInput.focus(), 100);
-      }
-    }
-
-    function verifyAdminPin(e) {
-      e.preventDefault();
-      const inputVal = document.getElementById('admin-pin-input').value.trim();
-      if (inputVal === ADMIN_PIN) {
-        isAdminUnlocked = true;
-        document.getElementById('admin-pin-error').classList.add('hidden');
-        showAdminWorkspace();
-      } else {
-        document.getElementById('admin-pin-error').classList.remove('hidden');
-      }
-    }
-
-    function lockAdminSession() {
-      isAdminUnlocked = false;
-      openAdminAccess();
-    }
-
-    function closeAdminModal() {
-      const modal = document.getElementById('admin-modal');
-      modal.classList.add('opacity-0', 'invisible');
-      if (document.getElementById('presentation-overlay').classList.contains('invisible')) {
-        document.body.style.overflow = '';
-      }
-    }
-
-    function showAdminWorkspace() {
-      document.getElementById('admin-pin-gate').classList.add('hidden');
-      document.getElementById('admin-content').classList.remove('hidden');
-      document.getElementById('btn-lock-admin').classList.remove('hidden');
-
-      if (!adminLoadedOnce) {
-        fetchAdminSources();
-      }
-    }
-
-    function setAdminStatus(msg, isError = false) {
-      const el = document.getElementById('admin-status-msg');
-      el.textContent = msg;
-      el.className = isError ? 'text-xs text-red-700 font-medium' : 'text-xs text-taupe';
-    }
-
-    async function fetchAdminSources() {
-      const listEl = document.getElementById('admin-sources-list');
-      listEl.innerHTML = `<p class="text-xs text-taupe py-4 text-center">Memuat daftar link...</p>`;
-      try {
-        const res = await fetch(`${GAS_API_URL}?mode=admin`);
-        const data = await res.json();
-        if (data.error) throw new Error(data.message);
-        adminLoadedOnce = true;
-        renderAdminSourcesList(data.sources || []);
-      } catch (err) {
-        listEl.innerHTML = `<p class="text-xs text-red-700 py-4 text-center">Gagal memuat: ${err.message}</p>`;
-      }
-    }
-
-    function renderAdminSourcesList(sources) {
-      const listEl = document.getElementById('admin-sources-list');
-      if (sources.length === 0) {
-        listEl.innerHTML = `<div class="bg-white/70 border border-taupe/20 rounded-xl p-6 text-center text-xs text-taupe">Belum ada link Google Drive. Tambahkan lewat form di atas.</div>`;
-        return;
-      }
-
-      listEl.innerHTML = sources.map(s => {
-        const isActive = s.active !== false;
-        const scanInfo = s.lastScan
-          ? `${s.photoCount || 0} foto • ${s.venueCount || 0} venue • Scan: ${new Date(s.lastScan).toLocaleString('id-ID')}`
-          : 'Belum pernah di-scan';
-
-        return `
-          <div class="bg-white/80 border border-taupe/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isActive ? '' : 'opacity-60'}">
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex items-center gap-2">
-                <span class="inline-block w-2 h-2 rounded-full ${isActive ? 'bg-emerald-600' : 'bg-taupe'}"></span>
-                <h5 class="font-serif text-lg font-medium truncate">${s.label}</h5>
-                <span class="text-[10px] tracking-[0.16em] uppercase px-2 py-0.5 rounded-full bg-stone text-charcoal">${isActive ? 'Active' : 'Hidden'}</span>
-              </div>
-              <p class="text-xs text-taupe truncate">${s.url}</p>
-              <p class="text-[11px] text-taupe/80">${scanInfo}${s.note ? ` • ${s.note}` : ''}</p>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="runAdminAction('scan', '${s.id}')" class="text-[10px] tracking-[0.15em] uppercase border border-taupe/40 px-3 py-1.5 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
-                Re-Scan
-              </button>
-              <button type="button" onclick="runAdminAction('toggle', '${s.id}')" class="text-[10px] tracking-[0.15em] uppercase border border-taupe/40 px-3 py-1.5 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
-                ${isActive ? 'Hide' : 'Show'}
-              </button>
-              <button type="button" onclick="runAdminAction('delete', '${s.id}')" class="text-[10px] tracking-[0.15em] uppercase border border-red-300 text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50 transition">
-                Delete
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    async function handleAdminAddSource(e) {
-      e.preventDefault();
-      const btn = document.getElementById('adm-btn-add');
-      const label = document.getElementById('adm-label').value.trim();
-      const url = document.getElementById('adm-url').value.trim();
-      const note = document.getElementById('adm-note').value.trim();
-
-      btn.disabled = true;
-      setAdminStatus('Menyimpan & memindai folder Google Drive...');
-
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'add', label, url, note })
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.message);
-
-        document.getElementById('admin-add-form').reset();
-        setAdminStatus(data.message || 'Berhasil ditambahkan.');
-        renderAdminSourcesList(data.sources || []);
-        loadedSourcesMap = {};
-        await initGallery();
-      } catch (err) {
-        setAdminStatus(err.message || 'Gagal menambah link.', true);
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    async function runAdminAction(action, id) {
-      setAdminStatus(`Memproses ${action}...`);
-      try {
-        const res = await fetch(GAS_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, id })
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.message);
-
-        setAdminStatus(data.message || 'Perubahan tersimpan.');
-        renderAdminSourcesList(data.sources || []);
-        delete loadedSourcesMap[id];
-        await initGallery();
-      } catch (err) {
-        setAdminStatus(err.message || 'Gagal memproses aksi.', true);
-      }
-    }
 
     window.addEventListener('DOMContentLoaded', initGallery);
   </script>
