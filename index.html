@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wedding Decoration Portfolio | Curated Lookbook</title>
+  
+  <!-- Google Fonts: Editorial Serif & Clean Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            sand: '#F7F5F0',
+            stone: '#EAE5DC',
+            charcoal: '#242220',
+            taupe: '#7A7267',
+            gold: '#B69D74'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #F7F5F0;
+      color: #242220;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #F7F5F0; }
+    ::-webkit-scrollbar-thumb { background: #C8BFA8; border-radius: 3px; }
+
+    /* Reveal Animations */
+    .reveal-up {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity 1.1s cubic-bezier(0.16, 1, 0.3, 1), transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal-up.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Parallax Container */
+    .parallax-section {
+      position: relative;
+      overflow: hidden;
+    }
+    .parallax-bg {
+      position: absolute;
+      top: -15%;
+      left: 0;
+      width: 100%;
+      height: 130%;
+      background-size: cover;
+      background-position: center;
+      will-change: transform;
+      z-index: 0;
+    }
+
+    /* Masonry Layout */
+    .masonry-grid {
+      column-count: 1;
+      column-gap: 1.5rem;
+    }
+    @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
+    
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Image Hover Zoom */
+    .img-zoom-wrapper img {
+      transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s ease;
+    }
+    .img-zoom-wrapper:hover img {
+      transform: scale(1.04);
+    }
+
+    /* Lightbox Fade */
+    #lightbox {
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold/30">
+
+  <!-- NAVIGATION BAR -->
+  <nav id="navbar" class="fixed top-0 left-0 right-0 z-40 transition-all duration-500 px-6 md:px-12 py-5 flex items-center justify-between text-white">
+    <a href="#" class="font-serif text-2xl md:text-3xl tracking-widest uppercase font-medium" id="brand-title">
+      ATELIER DÉCOR
+    </a>
+    
+    <!-- Dynamic Category Links -->
+    <div id="nav-links" class="hidden md:flex items-center space-x-8 text-xs tracking-[0.2em] uppercase">
+      <!-- Diisi otomatis oleh JavaScript -->
+    </div>
+
+    <div class="flex items-center space-x-4">
+      <button onclick="startPresentationMode()" class="text-xs tracking-[0.2em] uppercase border border-current px-4 py-2 rounded-full hover:bg-white hover:text-charcoal transition duration-300">
+        Presentation
+      </button>
+    </div>
+  </nav>
+
+  <!-- HERO PARALLAX SECTION -->
+  <header class="parallax-section h-screen w-full flex items-center justify-center text-center text-white">
+    <div id="hero-bg" class="parallax-bg bg-charcoal transition-opacity duration-1000" style="background-image: url('https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=2000&q=80');"></div>
+    <div class="absolute inset-0 bg-black/40 z-10"></div>
+    
+    <div class="relative z-20 px-6 max-w-4xl mx-auto">
+      <p class="text-xs md:text-sm tracking-[0.35em] uppercase mb-4 text-stone/90 reveal-up is-visible">
+        Curated Wedding Scenography & Floral Artistry
+      </p>
+      <h1 id="hero-title" class="font-serif text-5xl md:text-7xl lg:text-8xl font-normal tracking-wide leading-tight mb-6 reveal-up is-visible">
+        Timeless Romance
+      </h1>
+      <p class="font-light text-sm md:text-base text-stone/80 max-w-xl mx-auto mb-10 leading-relaxed reveal-up is-visible">
+        Merancang ruang sakral dan perayaan intim dengan sentuhan organik, arsitektur floral, dan detail estetika yang abadi.
+      </p>
+      <a href="#portfolio-container" class="inline-block text-xs tracking-[0.25em] uppercase border-b border-white/60 pb-2 hover:border-white transition">
+        Explore Collections
+      </a>
+    </div>
+
+    <!-- Scroll Indicator -->
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 animate-bounce opacity-70">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+    </div>
+  </header>
+
+  <!-- LOADING SKELETON -->
+  <div id="loader" class="py-32 text-center">
+    <div class="inline-block w-8 h-8 border-2 border-taupe border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p class="text-xs tracking-[0.25em] uppercase text-taupe">Sinkronisasi Galeri Google Drive...</p>
+  </div>
+
+  <!-- MAIN PORTFOLIO CONTAINER (DYNAMIC) -->
+  <main id="portfolio-container" class="hidden">
+    <!-- Setiap Folder Level 1 akan dirender menjadi Parallax Chapter + Gallery Grid di sini -->
+  </main>
+
+  <!-- FOOTER & SYNC STATUS -->
+  <footer class="bg-charcoal text-stone/70 py-16 px-6 md:px-12 mt-24">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      <div>
+        <h3 class="font-serif text-2xl text-white tracking-widest uppercase mb-1" id="footer-brand">ATELIER DÉCOR</h3>
+        <p class="text-xs tracking-wider text-stone/50" id="sync-status">Connected to Cloud Gallery</p>
+      </div>
+      
+      <div class="flex items-center space-x-6 text-xs tracking-[0.15em] uppercase">
+        <button onclick="loadPortfolio(true)" id="btn-sync" class="flex items-center space-x-2 border border-stone/30 px-4 py-2 rounded hover:border-white hover:text-white transition">
+          <svg id="sync-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          <span>Scan Folder Baru</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- FULLSCREEN PRESENTATION LIGHTBOX -->
+  <div id="lightbox" class="fixed inset-0 z-50 bg-charcoal/95 backdrop-blur-md opacity-0 invisible flex flex-col justify-between p-4 md:p-8 text-white">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between z-10">
+      <div>
+        <span id="lb-category" class="text-[10px] tracking-[0.25em] uppercase text-gold block">CATEGORY</span>
+        <h4 id="lb-title" class="font-serif text-xl md:text-2xl tracking-wide">Photo Title</h4>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button onclick="toggleAutoPlay()" id="btn-autoplay" class="text-xs tracking-[0.2em] uppercase border border-white/30 px-3 py-1.5 rounded hover:bg-white hover:text-charcoal transition">
+          Auto Slideshow: OFF
+        </button>
+        <button onclick="closeLightbox()" class="p-2 hover:text-gold transition">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Image Stage -->
+    <div class="relative flex-1 flex items-center justify-center my-4 overflow-hidden">
+      <button onclick="prevSlide()" class="absolute left-2 md:left-6 z-20 p-3 rounded-full bg-black/30 hover:bg-white hover:text-charcoal transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"></path></svg>
+      </button>
+
+      <img id="lb-img" src="" alt="Preview" class="max-h-[78vh] max-w-[90vw] object-contain shadow-2xl transition-all duration-500 transform scale-95 opacity-0">
+
+      <button onclick="nextSlide()" class="absolute right-2 md:right-6 z-20 p-3 rounded-full bg-black/30 hover:bg-white hover:text-charcoal transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5l7 7-7 7"></path></svg>
+      </button>
+    </div>
+
+    <!-- Bottom Counter -->
+    <div class="text-center text-xs tracking-[0.3em] text-stone/60">
+      <span id="lb-counter">1 / 10</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI UTAMA: Endpoint Google Apps Script Anda
+    // =========================================================================
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
+
+    let allItemsFlat = [];
+    let currentSlideIndex = 0;
+    let slideInterval = null;
+
+    // 1. Fetch Data dari Google Apps Script
+    async function loadPortfolio(forceRefresh = false) {
+      const loader = document.getElementById('loader');
+      const container = document.getElementById('portfolio-container');
+      const syncIcon = document.getElementById('sync-icon');
+      const syncStatus = document.getElementById('sync-status');
+
+      if (forceRefresh) {
+        syncIcon.classList.add('animate-spin');
+        syncStatus.textContent = 'Memindai folder & subfolder baru di Google Drive...';
+      }
+
+      try {
+        const url = forceRefresh ? `${GAS_API_URL}?refresh=true` : GAS_API_URL;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.error) throw new Error(data.message);
+
+        renderPortfolio(data);
+
+        loader.classList.add('hidden');
+        container.classList.remove('hidden');
+        
+        const updatedTime = new Date(data.lastUpdated).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        syncStatus.textContent = `Tersinkronisasi otomatis (${data.categories.length} Kategori • Update ${updatedTime})`;
+
+      } catch (err) {
+        console.error(err);
+        loader.innerHTML = `<p class="text-red-700 text-sm">Gagal memuat galeri. Pastikan deployment GAS berstatus "Anyone" dan folder Drive sudah publik.</p>`;
+      } finally {
+        syncIcon.classList.remove('animate-spin');
+      }
+    }
+
+    // 2. Render Dinamis Kategori (Parallax Banner + Subfolder Filter + Masonry Grid)
+    function renderPortfolio(data) {
+      const container = document.getElementById('portfolio-container');
+      const navLinks = document.getElementById('nav-links');
+      container.innerHTML = '';
+      navLinks.innerHTML = '';
+      allItemsFlat = [];
+
+      if (data.title) {
+        document.getElementById('brand-title').textContent = data.title;
+        document.getElementById('footer-brand').textContent = data.title;
+      }
+
+      if (data.categories.length > 0 && data.categories[0].coverImage) {
+        document.getElementById('hero-bg').style.backgroundImage = `url('${data.categories[0].coverImage}')`;
+      }
+
+      data.categories.forEach((cat, catIdx) => {
+        const sectionId = `cat-${cat.id}`;
+
+        const navItem = document.createElement('a');
+        navItem.href = `#${sectionId}`;
+        navItem.className = 'hover:text-gold transition';
+        navItem.textContent = cat.name;
+        navLinks.appendChild(navItem);
+
+        const section = document.createElement('section');
+        section.id = sectionId;
+        section.className = 'pt-12';
+
+        const parallaxBanner = `
+          <div class="parallax-section h-[60vh] md:h-[70vh] w-full flex items-center justify-center text-center text-white my-12">
+            <div class="parallax-bg" style="background-image: url('${cat.coverImage}');"></div>
+            <div class="absolute inset-0 bg-charcoal/45 z-10"></div>
+            <div class="relative z-20 px-6 max-w-3xl mx-auto reveal-up">
+              <span class="text-xs tracking-[0.35em] uppercase text-gold block mb-3">Collection 0${catIdx + 1}</span>
+              <h2 class="font-serif text-4xl md:text-6xl font-normal tracking-wide mb-4">${cat.name}</h2>
+              ${cat.description ? `<p class="text-sm md:text-base font-light text-stone/90 max-w-xl mx-auto">${cat.description}</p>` : ''}
+            </div>
+          </div>
+        `;
+
+        let subFilterHtml = '';
+        if (cat.subAlbums && cat.subAlbums.length > 0) {
+          const allAlbums = [cat.name, ...cat.subAlbums];
+          subFilterHtml = `
+            <div class="flex flex-wrap items-center justify-center gap-3 mb-12 px-6 reveal-up">
+              <button onclick="filterSubAlbum('${sectionId}', 'ALL', this)" class="filter-btn active text-xs tracking-[0.2em] uppercase px-5 py-2 rounded-full bg-charcoal text-white transition">
+                Semua (${cat.items.length})
+              </button>
+              ${allAlbums.map(album => `
+                <button onclick="filterSubAlbum('${sectionId}', '${album}', this)" class="filter-btn text-xs tracking-[0.2em] uppercase px-5 py-2 rounded-full border border-taupe/30 text-taupe hover:border-charcoal hover:text-charcoal transition">
+                  ${album}
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        const itemsHtml = cat.items.map(item => {
+          const globalIndex = allItemsFlat.length;
+          allItemsFlat.push({
+            ...item,
+            categoryName: cat.name
+          });
+
+          return `
+            <div class="masonry-item reveal-up gallery-card" data-album="${item.album}">
+              <div onclick="openLightbox(${globalIndex})" class="img-zoom-wrapper group relative overflow-hidden rounded-sm bg-stone/50 cursor-pointer shadow-sm">
+                <img src="${item.thumbUrl}" alt="${item.name}" loading="lazy" class="w-full h-auto object-cover block">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-6 text-white">
+                  <span class="text-[10px] tracking-[0.25em] uppercase text-gold">${item.album}</span>
+                  <p class="font-serif text-lg tracking-wide">${item.name}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        section.innerHTML = `
+          ${parallaxBanner}
+          <div class="max-w-7xl mx-auto px-6 md:px-12 py-8">
+            ${subFilterHtml}
+            <div class="masonry-grid" id="grid-${sectionId}">
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+
+        container.appendChild(section);
+      });
+
+      initScrollObservers();
+    }
+
+    // 3. Filter Subfolder di dalam Kategori
+    function filterSubAlbum(sectionId, albumName, btnElement) {
+      const section = document.getElementById(sectionId);
+      
+      section.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('bg-charcoal', 'text-white');
+        btn.classList.add('border', 'border-taupe/30', 'text-taupe');
+      });
+      btnElement.classList.remove('border', 'border-taupe/30', 'text-taupe');
+      btnElement.classList.add('bg-charcoal', 'text-white');
+
+      section.querySelectorAll('.gallery-card').forEach(card => {
+        if (albumName === 'ALL' || card.dataset.album === albumName) {
+          card.style.display = 'block';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // 4. Smooth Parallax Engine & Scroll Reveal Animation
+    function initScrollObservers() {
+      const revealElements = document.querySelectorAll('.reveal-up');
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+          }
+        });
+      }, { threshold: 0.1 });
+
+      revealElements.forEach(el => observer.observe(el));
+    }
+
+    window.addEventListener('scroll', () => {
+      const scrollY = window.scrollY;
+      const navbar = document.getElementById('navbar');
+
+      if (scrollY > window.innerHeight * 0.8) {
+        navbar.classList.add('bg-sand/90', 'backdrop-blur-md', 'text-charcoal', 'shadow-sm', 'py-4');
+        navbar.classList.remove('text-white', 'py-5');
+      } else {
+        navbar.classList.remove('bg-sand/90', 'backdrop-blur-md', 'text-charcoal', 'shadow-sm', 'py-4');
+        navbar.classList.add('text-white', 'py-5');
+      }
+
+      requestAnimationFrame(() => {
+        document.querySelectorAll('.parallax-section').forEach(section => {
+          const rect = section.getBoundingClientRect();
+          if (rect.top < window.innerHeight && rect.bottom > 0) {
+            const bg = section.querySelector('.parallax-bg');
+            if (bg) {
+              const speed = 0.25;
+              const yPos = -(rect.top * speed);
+              bg.style.transform = `translate3d(0, ${yPos}px, 0)`;
+            }
+          }
+        });
+      });
+    });
+
+    // 5. Fullscreen Lightbox & Presentation Mode
+    function openLightbox(index) {
+      if (allItemsFlat.length === 0) return;
+      currentSlideIndex = index;
+      const lb = document.getElementById('lightbox');
+      lb.classList.remove('opacity-0', 'invisible');
+      updateLightboxContent();
+    }
+
+    function closeLightbox() {
+      const lb = document.getElementById('lightbox');
+      lb.classList.add('opacity-0', 'invisible');
+      stopAutoPlay();
+    }
+
+    function updateLightboxContent() {
+      const item = allItemsFlat[currentSlideIndex];
+      const img = document.getElementById('lb-img');
+      
+      img.classList.remove('scale-100', 'opacity-100');
+      img.classList.add('scale-95', 'opacity-0');
+
+      setTimeout(() => {
+        img.src = item.highResUrl;
+        document.getElementById('lb-category').textContent = `${item.categoryName} — ${item.album}`;
+        document.getElementById('lb-title').textContent = item.name;
+        document.getElementById('lb-counter').textContent = `${currentSlideIndex + 1} / ${allItemsFlat.length}`;
+        
+        img.onload = () => {
+          img.classList.remove('scale-95', 'opacity-0');
+          img.classList.add('scale-100', 'opacity-100');
+        };
+      }, 150);
+    }
+
+    function nextSlide() {
+      currentSlideIndex = (currentSlideIndex + 1) % allItemsFlat.length;
+      updateLightboxContent();
+    }
+
+    function prevSlide() {
+      currentSlideIndex = (currentSlideIndex - 1 + allItemsFlat.length) % allItemsFlat.length;
+      updateLightboxContent();
+    }
+
+    function startPresentationMode() {
+      openLightbox(0);
+      toggleAutoPlay(true);
+    }
+
+    function toggleAutoPlay(forceOn = false) {
+      const btn = document.getElementById('btn-autoplay');
+      if (slideInterval && !forceOn) {
+        stopAutoPlay();
+      } else {
+        clearInterval(slideInterval);
+        slideInterval = setInterval(nextSlide, 4000);
+        btn.textContent = 'Auto Slideshow: ON';
+        btn.classList.add('bg-gold', 'text-charcoal', 'border-gold');
+      }
+    }
+
+    function stopAutoPlay() {
+      clearInterval(slideInterval);
+      slideInterval = null;
+      const btn = document.getElementById('btn-autoplay');
+      btn.textContent = 'Auto Slideshow: OFF';
+      btn.classList.remove('bg-gold', 'text-charcoal', 'border-gold');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const lb = document.getElementById('lightbox');
+      if (lb.classList.contains('invisible')) return;
+      if (e.key === 'ArrowRight') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 'Escape') closeLightbox();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => loadPortfolio(false));
+  </script>
+</body>
+</html>
