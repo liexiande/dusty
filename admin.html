@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Portal — GDrive Sources, Users &amp; Roles</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            sand: '#F7F5F0',
+            stone: '#EAE5DC',
+            charcoal: '#242220',
+            taupe: '#7A7267',
+            gold: '#B69D74'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-sand text-charcoal font-sans antialiased min-h-screen">
+
+  <!-- TOP BAR -->
+  <header class="border-b border-taupe/20 bg-stone/60 px-6 py-5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] tracking-[0.25em] uppercase text-taupe block">Studio Control Panel</span>
+        <h1 class="font-serif text-3xl tracking-wide">Admin &amp; Team Access</h1>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="session-badge" class="hidden text-[11px] tracking-[0.16em] uppercase px-3.5 py-1.5 rounded-full bg-charcoal text-white"></span>
+        <button id="btn-logout" type="button" onclick="logoutSession()" class="hidden text-xs tracking-[0.16em] uppercase border border-taupe/40 px-4 py-2 rounded-full hover:border-charcoal transition">
+          Lock / Logout
+        </button>
+        <a href="./index.html" class="text-xs tracking-[0.18em] uppercase border border-charcoal px-4 py-2 rounded-full hover:bg-charcoal hover:text-white transition">
+          View Gallery →
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-10">
+
+    <!-- STEP 1: PIN LOGIN GATE -->
+    <section id="login-gate" class="max-w-md mx-auto bg-white/85 border border-taupe/20 rounded-2xl p-8 text-center shadow-sm space-y-5">
+      <span class="text-[11px] tracking-[0.25em] uppercase text-taupe block">PIN Authentication</span>
+      <h2 class="font-serif text-3xl">Masuk ke Admin Page</h2>
+      <p class="text-xs text-taupe leading-relaxed">
+        Masukkan PIN <strong class="text-charcoal">Admin</strong> atau <strong class="text-charcoal">Staff</strong>. Role menentukan menu pengelolaan yang tersedia.
+      </p>
+
+      <form onsubmit="handlePinLogin(event)" class="space-y-4">
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          autocomplete="off"
+          required
+          placeholder="••••"
+          class="w-full text-center tracking-[0.5em] text-xl bg-sand border border-taupe/35 focus:border-charcoal focus:outline-none rounded-xl px-4 py-3"
+        >
+        <p id="login-error" class="text-xs text-red-700 hidden"></p>
+        <button id="btn-login" type="submit" class="w-full text-xs tracking-[0.2em] uppercase bg-charcoal text-white py-3.5 rounded-xl hover:bg-taupe transition">
+          Unlock Portal
+        </button>
+      </form>
+    </section>
+
+    <!-- STEP 2: ADMIN WORKSPACE -->
+    <div id="workspace" class="hidden space-y-10">
+
+      <!-- Status Toast -->
+      <div id="global-status" class="text-xs tracking-wide text-taupe bg-stone/60 border border-taupe/20 rounded-xl px-4 py-3 hidden"></div>
+
+      <!-- TAB SWITCHER -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-taupe/20 pb-3">
+        <button id="tab-sources" type="button" onclick="switchTab('sources')" class="text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full bg-charcoal text-white transition">
+          GDrive Links
+        </button>
+        <button id="tab-users" type="button" onclick="switchTab('users')" class="text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full border border-taupe/30 text-taupe hover:border-charcoal hover:text-charcoal transition">
+          Users &amp; Roles
+        </button>
+      </div>
+
+      <!-- PANEL A: GDRIVE SOURCES -->
+      <section id="panel-sources" class="space-y-8">
+        <!-- Form Tambah Link (Admin Only) -->
+        <form id="source-add-form" onsubmit="handleAddSource(event)" class="bg-white/85 border border-taupe/20 rounded-2xl p-6 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-12">
+            <h2 class="font-serif text-2xl">Tambah Link Folder Google Drive</h2>
+            <p id="source-role-hint" class="text-xs text-taupe mt-0.5"></p>
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Label / Batch</label>
+            <input id="src-label" type="text" placeholder="Contoh: Bandung Venues 2026" class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div class="md:col-span-5">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Google Drive Folder Link / ID *</label>
+            <input id="src-url" type="text" required placeholder="https://drive.google.com/drive/folders/..." class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Catatan</label>
+            <input id="src-note" type="text" placeholder="Indoor / Outdoor" class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div class="md:col-span-12 flex justify-end pt-1">
+            <button id="btn-add-source" type="submit" class="text-xs tracking-[0.2em] uppercase bg-charcoal text-white px-6 py-3 rounded-full hover:bg-taupe transition">
+              + Add &amp; Scan Folder
+            </button>
+          </div>
+        </form>
+
+        <!-- Daftar Link GDrive -->
+        <div id="sources-list" class="space-y-3"></div>
+      </section>
+
+      <!-- PANEL B: USERS & ROLES (ADMIN ONLY FOR EDITING) -->
+      <section id="panel-users" class="hidden space-y-8">
+        <div id="staff-users-notice" class="hidden bg-stone/80 border border-taupe/25 rounded-xl p-5 text-xs text-taupe">
+          Akun Anda ber-role <strong class="text-charcoal uppercase">Staff</strong>. Anda dapat memindai ulang folder dekorasi, sedangkan penambahan/perubahan user dan PIN dikelola oleh <strong class="text-charcoal uppercase">Admin</strong>.
+        </div>
+
+        <form id="user-add-form" onsubmit="handleAddUser(event)" class="bg-white/85 border border-taupe/20 rounded-2xl p-6 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-12">
+            <h2 class="font-serif text-2xl">Tambah User &amp; Atur Role</h2>
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Nama User *</label>
+            <input id="usr-name" type="text" required placeholder="Contoh: Rina (Decor Coordinator)" class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">PIN Akses (Min 4 Digit) *</label>
+            <input id="usr-pin" type="text" required minlength="4" placeholder="Contoh: 4589" class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Role *</label>
+            <select id="usr-role" class="w-full bg-sand border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+              <option value="staff">staff (Scan &amp; Refresh)</option>
+              <option value="admin">admin (Full Access + Users)</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-12 flex justify-end pt-1">
+            <button id="btn-add-user" type="submit" class="text-xs tracking-[0.2em] uppercase bg-charcoal text-white px-6 py-3 rounded-full hover:bg-taupe transition">
+              + Save User
+            </button>
+          </div>
+        </form>
+
+        <div id="users-list" class="space-y-3"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
+
+    let currentUser = null;
+    let sourcesData = [];
+    let usersData = [];
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('global-status');
+      el.classList.remove('hidden');
+      el.textContent = msg;
+      el.className = isError
+        ? 'text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3'
+        : 'text-xs text-charcoal bg-stone/80 border border-taupe/25 rounded-xl px-4 py-3';
+    }
+
+    async function handlePinLogin(e) {
+      e.preventDefault();
+      const pin = document.getElementById('pin-input').value.trim();
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('btn-login');
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'login', pin })
+        });
+        const data = await res.json();
+        if (data.error || !data.user) {
+          throw new Error(data.message || 'PIN salah.');
+        }
+
+        currentUser = data.user;
+        sourcesData = data.sources || [];
+        usersData = data.users || [];
+
+        enterWorkspace();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function enterWorkspace() {
+      document.getElementById('login-gate').classList.add('hidden');
+      document.getElementById('workspace').classList.remove('hidden');
+
+      const badge = document.getElementById('session-badge');
+      badge.classList.remove('hidden');
+      badge.textContent = `${currentUser.name} • ${currentUser.role.toUpperCase()}`;
+
+      document.getElementById('btn-logout').classList.remove('hidden');
+
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('source-add-form').classList.toggle('hidden', !isAdmin);
+      document.getElementById('source-role-hint').textContent = isAdmin
+        ? 'Role Admin: dapat menambah, mengaktifkan/menyembunyikan, scan ulang, atau menghapus link.'
+        : 'Role Staff: dapat memindai ulang (Re-Scan) link yang tersedia.';
+
+      document.getElementById('user-add-form').classList.toggle('hidden', !isAdmin);
+      document.getElementById('staff-users-notice').classList.toggle('hidden', isAdmin);
+
+      renderSources();
+      renderUsers();
+      switchTab('sources');
+    }
+
+    function logoutSession() {
+      currentUser = null;
+      sourcesData = [];
+      usersData = [];
+      document.getElementById('pin-input').value = '';
+      document.getElementById('workspace').classList.add('hidden');
+      document.getElementById('session-badge').classList.add('hidden');
+      document.getElementById('btn-logout').classList.add('hidden');
+      document.getElementById('login-gate').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      const isSources = tab === 'sources';
+      document.getElementById('panel-sources').classList.toggle('hidden', !isSources);
+      document.getElementById('panel-users').classList.toggle('hidden', isSources);
+
+      const tabSrc = document.getElementById('tab-sources');
+      const tabUsr = document.getElementById('tab-users');
+
+      tabSrc.className = isSources
+        ? 'text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full bg-charcoal text-white transition'
+        : 'text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full border border-taupe/30 text-taupe hover:border-charcoal hover:text-charcoal transition';
+
+      tabUsr.className = !isSources
+        ? 'text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full bg-charcoal text-white transition'
+        : 'text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full border border-taupe/30 text-taupe hover:border-charcoal hover:text-charcoal transition';
+    }
+
+    function renderSources() {
+      const listEl = document.getElementById('sources-list');
+      const isAdmin = currentUser && currentUser.role === 'admin';
+
+      if (sourcesData.length === 0) {
+        listEl.innerHTML = `<div class="bg-white/75 border border-taupe/20 rounded-xl p-8 text-center text-xs text-taupe">Belum ada link Google Drive.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = sourcesData.map(s => {
+        const active = s.active !== false;
+        const meta = s.lastScan
+          ? `${s.photoCount || 0} foto • ${s.venueCount || 0} venue • Scan: ${new Date(s.lastScan).toLocaleString('id-ID')}`
+          : 'Belum di-scan';
+
+        return `
+          <div class="bg-white/85 border border-taupe/20 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${active ? '' : 'opacity-60'}">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${active ? 'bg-emerald-600' : 'bg-taupe'}"></span>
+                <h3 class="font-serif text-xl font-medium truncate">${s.label}</h3>
+                <span class="text-[10px] tracking-[0.16em] uppercase px-2.5 py-0.5 rounded-full bg-stone">${active ? 'Active' : 'Hidden'}</span>
+              </div>
+              <p class="text-xs text-taupe truncate">${s.url}</p>
+              <p class="text-[11px] text-taupe/80">${meta}${s.note ? ` • ${s.note}` : ''}</p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="sendPost({ action: 'scan', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-taupe/40 px-3.5 py-2 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
+                Re-Scan
+              </button>
+              ${isAdmin ? `
+                <button type="button" onclick="sendPost({ action: 'toggle_source', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-taupe/40 px-3.5 py-2 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
+                  ${active ? 'Hide' : 'Show'}
+                </button>
+                <button type="button" onclick="sendPost({ action: 'delete_source', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-red-300 text-red-700 px-3.5 py-2 rounded-lg hover:bg-red-50 transition">
+                  Delete
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderUsers() {
+      const listEl = document.getElementById('users-list');
+      const isAdmin = currentUser && currentUser.role === 'admin';
+
+      if (!isAdmin) {
+        listEl.innerHTML = '';
+        return;
+      }
+
+      listEl.innerHTML = usersData.map(u => {
+        const active = u.active !== false;
+        return `
+          <div class="bg-white/85 border border-taupe/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${active ? '' : 'opacity-60'}">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${active ? 'bg-emerald-600' : 'bg-taupe'}"></span>
+                <h4 class="font-serif text-lg font-medium">${u.name}</h4>
+                <span class="text-[10px] tracking-[0.18em] uppercase px-2.5 py-0.5 rounded-full bg-stone font-medium">${u.role}</span>
+              </div>
+              <p class="text-xs text-taupe">PIN: <span class="font-mono text-charcoal">${u.pin}</span> • Status: ${active ? 'Active' : 'Disabled'}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label="Change role"
+                onchange="sendPost({ action: 'update_user_role', id: '${u.id}', role: this.value })"
+                class="text-xs uppercase tracking-wider bg-sand border border-taupe/35 rounded-lg px-2.5 py-1.5"
+              >
+                <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>staff</option>
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+              </select>
+
+              <button type="button" onclick="sendPost({ action: 'toggle_user', id: '${u.id}' })" class="text-[11px] tracking-[0.14em] uppercase border border-taupe/40 px-3 py-1.5 rounded-lg hover:border-charcoal transition">
+                ${active ? 'Disable' : 'Enable'}
+              </button>
+
+              <button type="button" onclick="sendPost({ action: 'delete_user', id: '${u.id}' })" class="text-[11px] tracking-[0.14em] uppercase border border-red-300 text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50 transition">
+                Delete
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleAddSource(e) {
+      e.preventDefault();
+      const label = document.getElementById('src-label').value.trim();
+      const url = document.getElementById('src-url').value.trim();
+      const note = document.getElementById('src-note').value.trim();
+
+      await sendPost({ action: 'add_source', label, url, note }, () => {
+        document.getElementById('source-add-form').reset();
+      });
+    }
+
+    async function handleAddUser(e) {
+      e.preventDefault();
+      const name = document.getElementById('usr-name').value.trim();
+      const pin = document.getElementById('usr-pin').value.trim();
+      const role = document.getElementById('usr-role').value;
+
+      await sendPost({ action: 'add_user', name, pin, role }, () => {
+        document.getElementById('user-add-form').reset();
+      });
+    }
+
+    async function sendPost(payload, onSuccess) {
+      if (!currentUser) return;
+      showToast('Memproses perubahan ke Google Apps Script...');
+
+      try {
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...payload, actorPin: currentUser.pin })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.message);
+
+        if (Array.isArray(data.sources)) sourcesData = data.sources;
+        if (Array.isArray(data.users)) usersData = data.users;
+
+        renderSources();
+        renderUsers();
+        showToast(data.message || 'Tersimpan.');
+        if (typeof onSuccess === 'function') onSuccess();
+      } catch (err) {
+        showToast(err.message || 'Gagal memproses.', true);
+      }
+    }
+  </script>
+</body>
+</html>
