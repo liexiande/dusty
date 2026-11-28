@@ -176,6 +176,7 @@
     let currentUser = null;
     let sourcesData = [];
     let usersData = [];
+    let defaultSourceId = '';
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('global-status');
@@ -209,6 +210,7 @@
         currentUser = data.user;
         sourcesData = data.sources || [];
         usersData = data.users || [];
+        defaultSourceId = data.defaultSourceId || '';
 
         enterWorkspace();
       } catch (err) {
@@ -232,7 +234,7 @@
       const isAdmin = currentUser.role === 'admin';
       document.getElementById('source-add-form').classList.toggle('hidden', !isAdmin);
       document.getElementById('source-role-hint').textContent = isAdmin
-        ? 'Role Admin: dapat menambah, mengaktifkan/menyembunyikan, scan ulang, atau menghapus link.'
+        ? 'Role Admin: dapat menambah, mengatur default, mengaktifkan/menyembunyikan, scan ulang, atau menghapus link.'
         : 'Role Staff: dapat memindai ulang (Re-Scan) link yang tersedia.';
 
       document.getElementById('user-add-form').classList.toggle('hidden', !isAdmin);
@@ -247,6 +249,7 @@
       currentUser = null;
       sourcesData = [];
       usersData = [];
+      defaultSourceId = '';
       document.getElementById('pin-input').value = '';
       document.getElementById('workspace').classList.add('hidden');
       document.getElementById('session-badge').classList.add('hidden');
@@ -282,6 +285,7 @@
 
       listEl.innerHTML = sourcesData.map(s => {
         const active = s.active !== false;
+        const isDefault = s.id === defaultSourceId;
         const meta = s.lastScan
           ? `${s.photoCount || 0} foto • ${s.venueCount || 0} venue • Scan: ${new Date(s.lastScan).toLocaleString('id-ID')}`
           : 'Belum di-scan';
@@ -289,20 +293,26 @@
         return `
           <div class="bg-white/85 border border-taupe/20 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${active ? '' : 'opacity-60'}">
             <div class="min-w-0 space-y-1">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="w-2 h-2 rounded-full ${active ? 'bg-emerald-600' : 'bg-taupe'}"></span>
                 <h3 class="font-serif text-xl font-medium truncate">${s.label}</h3>
                 <span class="text-[10px] tracking-[0.16em] uppercase px-2.5 py-0.5 rounded-full bg-stone">${active ? 'Active' : 'Hidden'}</span>
+                ${isDefault ? `<span class="text-[10px] tracking-[0.16em] uppercase px-2.5 py-0.5 rounded-full bg-gold/30 text-charcoal font-medium">Default</span>` : ''}
               </div>
               <p class="text-xs text-taupe truncate">${s.url}</p>
               <p class="text-[11px] text-taupe/80">${meta}${s.note ? ` • ${s.note}` : ''}</p>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button type="button" onclick="sendPost({ action: 'scan', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-taupe/40 px-3.5 py-2 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
                 Re-Scan
               </button>
               ${isAdmin ? `
+                ${!isDefault ? `
+                  <button type="button" onclick="sendPost({ action: 'set_default_source', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-gold/60 text-charcoal px-3 py-2 rounded-lg hover:bg-gold/20 transition">
+                    Set Default
+                  </button>
+                ` : ''}
                 <button type="button" onclick="sendPost({ action: 'toggle_source', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-taupe/40 px-3.5 py-2 rounded-lg hover:border-charcoal hover:bg-stone/50 transition">
                   ${active ? 'Hide' : 'Show'}
                 </button>
@@ -398,6 +408,7 @@
 
         if (Array.isArray(data.sources)) sourcesData = data.sources;
         if (Array.isArray(data.users)) usersData = data.users;
+        if (typeof data.defaultSourceId === 'string') defaultSourceId = data.defaultSourceId;
 
         renderSources();
         renderUsers();
