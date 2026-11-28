@@ -1,550 +1,741 @@
-const PROP_SOURCES_KEY = 'ADMIN_GDRIVE_SOURCES_V2';
-const PROP_USERS_KEY = 'ADMIN_USERS_ROLES_V1';
-const PROP_DEFAULT_SOURCE_KEY = 'ADMIN_DEFAULT_SOURCE_V1';
-const PROP_SCAN_CACHE_PREFIX = 'SCAN_CACHE_V2_';
-const CACHE_DURATION = 21600; // 6 jam
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wedding Decoration Portfolio | Venue &amp; Scenography Lookbook</title>
 
-// Default awal jika Script Properties masih kosong
-const DEFAULT_SOURCES = [
-  {
-    id: 'src_default_1',
-    label: 'Main Decoration Archive',
-    url: 'https://drive.google.com/drive/folders/1A-X0KDlo9hLyMko1ZpgpAVWfNFO_HHGp?usp=drive_link',
-    folderId: '1A-X0KDlo9hLyMko1ZpgpAVWfNFO_HHGp',
-    active: true,
-    note: 'Folder utama dekorasi',
-    lastScan: null,
-    photoCount: 0,
-    venueCount: 0
-  }
-];
+  <!-- Google Fonts: Editorial Serif & Clean Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 
-const DEFAULT_USERS = [
-  {
-    id: 'usr_admin_1',
-    name: 'Lead Admin',
-    pin: '2026',
-    role: 'admin',
-    active: true
-  },
-  {
-    id: 'usr_staff_1',
-    name: 'Studio Staff',
-    pin: '1122',
-    role: 'staff',
-    active: true
-  }
-];
-
-function extractFolderId(input) {
-  const match = String(input || '').match(/[-\w]{25,}/);
-  return match ? match[0] : String(input || '').trim();
-}
-
-function getSourcesList() {
-  const props = PropertiesService.getScriptProperties();
-  const raw = props.getProperty(PROP_SOURCES_KEY);
-  if (!raw) {
-    props.setProperty(PROP_SOURCES_KEY, JSON.stringify(DEFAULT_SOURCES));
-    return DEFAULT_SOURCES;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_SOURCES;
-  } catch (e) {
-    return DEFAULT_SOURCES;
-  }
-}
-
-function saveSourcesList(sources) {
-  PropertiesService.getScriptProperties().setProperty(PROP_SOURCES_KEY, JSON.stringify(sources));
-}
-
-function getUsersList() {
-  const props = PropertiesService.getScriptProperties();
-  const raw = props.getProperty(PROP_USERS_KEY);
-  if (!raw) {
-    props.setProperty(PROP_USERS_KEY, JSON.stringify(DEFAULT_USERS));
-    return DEFAULT_USERS;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_USERS;
-  } catch (e) {
-    return DEFAULT_USERS;
-  }
-}
-
-function saveUsersList(users) {
-  PropertiesService.getScriptProperties().setProperty(PROP_USERS_KEY, JSON.stringify(users));
-}
-
-function getDefaultSourceId() {
-  return PropertiesService.getScriptProperties().getProperty(PROP_DEFAULT_SOURCE_KEY) || '';
-}
-
-function setDefaultSourceId(id) {
-  const props = PropertiesService.getScriptProperties();
-  if (id) {
-    props.setProperty(PROP_DEFAULT_SOURCE_KEY, String(id));
-  } else {
-    props.deleteProperty(PROP_DEFAULT_SOURCE_KEY);
-  }
-}
-
-function authenticatePin(pin) {
-  const cleanPin = String(pin || '').trim();
-  if (!cleanPin) return null;
-  const users = getUsersList();
-  return users.find(u => u.active !== false && String(u.pin).trim() === cleanPin) || null;
-}
-
-function doGet(e) {
-  const params = (e && e.parameter) || {};
-  const mode = params.mode || 'admin_summary';
-  const sourceId = params.sourceId || '';
-  const forceRefresh = params.refresh === 'true';
-
-  try {
-    const sources = getSourcesList();
-    const activeSources = sources.filter(s => s.active !== false);
-
-    if (mode === 'admin') {
-      return createJsonResponse({
-        ok: true,
-        sources: sources,
-        users: getUsersList(),
-        defaultSourceId: getDefaultSourceId()
-      });
-    }
-
-    if (sourceId) {
-      const target = activeSources.find(s => s.id === sourceId);
-      if (!target) {
-        return createJsonResponse({ error: true, message: 'Source tidak ditemukan atau tidak aktif.' });
-      }
-      const scanned = getOrScanSource(target, forceRefresh, sources);
-      return createJsonResponse({ ok: true, source: scanned });
-    }
-
-    if (params.loadAll === 'true') {
-      const results = [];
-      activeSources.forEach(src => {
-        results.push(getOrScanSource(src, forceRefresh, sources));
-      });
-      return createJsonResponse({
-        ok: true,
-        loadedAll: true,
-        defaultSourceId: getDefaultSourceId(),
-        sources: results
-      });
-    }
-
-    const lightweightSources = activeSources.map(s => {
-      const cached = readScanCache(s.id);
-      return {
-        id: s.id,
-        label: s.label,
-        url: s.url,
-        folderId: s.folderId,
-        note: s.note || '',
-        photoCount: cached ? cached.photoCount : (s.photoCount || 0),
-        venueCount: cached ? cached.venues.length : (s.venueCount || 0),
-        coverImage: cached && cached.coverImage ? cached.coverImage : '',
-        lastScan: cached ? cached.lastUpdated : (s.lastScan || null)
-      };
-    });
-
-    return createJsonResponse({
-      ok: true,
-      loadedAll: false,
-      defaultSourceId: getDefaultSourceId(),
-      sources: lightweightSources
-    });
-  } catch (err) {
-    return createJsonResponse({
-      error: true,
-      message: err && err.message ? err.message : String(err)
-    });
-  }
-}
-
-function doPost(e) {
-  try {
-    const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {};
-    const action = body.action || '';
-
-    // 1. Login dengan PIN
-    if (action === 'login') {
-      const matchedUser = authenticatePin(body.pin);
-      if (!matchedUser) {
-        return createJsonResponse({ error: true, message: 'PIN tidak valid atau user tidak aktif.' });
-      }
-      return createJsonResponse({
-        ok: true,
-        user: matchedUser,
-        sources: getSourcesList(),
-        users: matchedUser.role === 'admin' ? getUsersList() : [],
-        defaultSourceId: getDefaultSourceId()
-      });
-    }
-
-    // 2. Validasi aktor via PIN
-    const actor = authenticatePin(body.actorPin);
-    if (!actor) {
-      return createJsonResponse({ error: true, message: 'Sesi PIN tidak valid. Silakan login ulang.' });
-    }
-
-    let sources = getSourcesList();
-
-    // Staff dan Admin bisa memicu scan ulang folder
-    if (action === 'scan') {
-      const target = sources.find(s => s.id === body.id);
-      if (!target) {
-        return createJsonResponse({ error: true, message: 'Link tidak ditemukan.' });
-      }
-      const scanned = getOrScanSource(target, true, sources);
-      return createJsonResponse({
-        ok: true,
-        message: `Scan selesai (${scanned.photoCount} foto).`,
-        sources: getSourcesList(),
-        defaultSourceId: getDefaultSourceId()
-      });
-    }
-
-    // Aksi di bawah ini khusus role 'admin'
-    if (actor.role !== 'admin') {
-      return createJsonResponse({ error: true, message: 'Akses ditolak: aksi ini khusus role Admin.' });
-    }
-
-    if (action === 'set_default_source') {
-      const targetId = String(body.id || '').trim();
-      const exists = sources.some(s => s.id === targetId);
-      if (!exists) {
-        return createJsonResponse({ error: true, message: 'Source tidak ditemukan.' });
-      }
-      setDefaultSourceId(targetId);
-      return createJsonResponse({
-        ok: true,
-        message: 'Source default awal diperbarui.',
-        sources: sources,
-        defaultSourceId: getDefaultSourceId()
-      });
-    }
-
-    if (action === 'add_source') {
-      const url = String(body.url || '').trim();
-      const folderId = extractFolderId(url);
-      if (!folderId || folderId.length < 10) {
-        return createJsonResponse({ error: true, message: 'Link atau ID Google Drive tidak valid.' });
-      }
-
-      let label = String(body.label || '').trim();
-      if (!label) {
-        try {
-          label = DriveApp.getFolderById(folderId).getName();
-        } catch (errFolder) {
-          label = 'Untitled GDrive Folder';
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            sand: '#F7F5F0',
+            stone: '#EAE5DC',
+            charcoal: '#242220',
+            taupe: '#7A7267',
+            gold: '#B69D74'
+          }
         }
       }
+    }
+  </script>
 
-      const newSource = {
-        id: 'src_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000),
-        label: label,
-        url: url,
-        folderId: folderId,
-        note: String(body.note || '').trim(),
-        active: true,
-        lastScan: null,
-        photoCount: 0,
-        venueCount: 0
-      };
-
-      sources.unshift(newSource);
-      saveSourcesList(sources);
-      const scanned = getOrScanSource(newSource, true, sources);
-
-      return createJsonResponse({
-        ok: true,
-        message: `Link ditambahkan (${scanned.photoCount} foto terdeteksi).`,
-        sources: getSourcesList(),
-        defaultSourceId: getDefaultSourceId()
-      });
+  <style>
+    body {
+      background-color: #F7F5F0;
+      color: #242220;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    if (action === 'toggle_source') {
-      sources = sources.map(s => {
-        if (s.id === body.id) s.active = !(s.active !== false);
-        return s;
-      });
-      saveSourcesList(sources);
-      return createJsonResponse({
-        ok: true,
-        message: 'Status link diperbarui.',
-        sources: sources,
-        defaultSourceId: getDefaultSourceId()
-      });
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F7F5F0; }
+    ::-webkit-scrollbar-thumb { background: #C8BFA8; border-radius: 3px; }
+
+    /* Parallax Container */
+    .parallax-section {
+      position: relative;
+      overflow: hidden;
+    }
+    .parallax-bg {
+      position: absolute;
+      top: -15%;
+      left: 0;
+      width: 100%;
+      height: 130%;
+      background-size: cover;
+      background-position: center;
+      will-change: transform;
+      z-index: 0;
     }
 
-    if (action === 'delete_source') {
-      sources = sources.filter(s => s.id !== body.id);
-      saveSourcesList(sources);
-      clearScanCache(body.id);
-      if (getDefaultSourceId() === body.id) {
-        setDefaultSourceId('');
+    /* Modern Elegance Masonry Layout */
+    .masonry-grid {
+      column-count: 1;
+      column-gap: 1.5rem;
+    }
+    @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
+
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 1.75rem;
+    }
+
+    .img-zoom-wrapper img {
+      transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .img-zoom-wrapper:hover img {
+      transform: scale(1.035);
+    }
+
+    /* Clean Fullscreen Presentation Overlay */
+    #presentation-overlay {
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+      touch-action: pan-y;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-gold/30">
+
+  <!-- NAVIGATION BAR -->
+  <nav id="navbar" class="fixed top-0 left-0 right-0 z-40 transition-all duration-500 px-5 md:px-12 py-4 flex items-center justify-between text-white">
+    <a href="#" class="font-serif text-xl md:text-3xl tracking-widest uppercase font-medium truncate max-w-[55vw]" id="brand-title">
+      ATELIER DÉCOR
+    </a>
+
+    <div id="nav-links" class="hidden lg:flex items-center space-x-7 text-xs tracking-[0.2em] uppercase"></div>
+
+    <div class="flex items-center space-x-2">
+      <button
+        type="button"
+        onclick="startPresentationMode()"
+        class="text-[11px] md:text-xs tracking-[0.18em] uppercase border border-current px-3.5 md:px-4 py-2 rounded-full hover:bg-white hover:text-charcoal transition duration-300"
+      >
+        Presentation
+      </button>
+    </div>
+  </nav>
+
+  <!-- HERO PARALLAX SECTION -->
+  <header class="parallax-section h-screen w-full flex items-center justify-center text-center text-white">
+    <div id="hero-bg" class="parallax-bg bg-charcoal transition-opacity duration-1000" style="background-image: url('https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=2000&q=80');"></div>
+    <div class="absolute inset-0 bg-black/40 z-10"></div>
+
+    <div class="relative z-20 px-6 max-w-4xl mx-auto">
+      <p class="text-xs md:text-sm tracking-[0.35em] uppercase mb-4 text-stone/90">
+        Venue Scenography &amp; Details Lookbook
+      </p>
+      <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl font-normal tracking-wide leading-tight mb-6">
+        Spaces &amp; Details
+      </h1>
+      <p class="font-light text-sm md:text-base text-stone/85 max-w-xl mx-auto mb-10 leading-relaxed">
+        Eksplorasi dekorasi per venue beserta detail tata ruang indoor, outdoor, dan matrimony secara on-demand.
+      </p>
+      <a href="#search-section" class="inline-block text-xs tracking-[0.25em] uppercase border-b border-white/60 pb-2 hover:border-white transition">
+        Explore Collections
+      </a>
+    </div>
+
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 animate-bounce opacity-70">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+      </svg>
+    </div>
+  </header>
+
+  <!-- SOURCE SWITCHER + SEARCH & FILTER BAR -->
+  <section id="search-section" class="max-w-7xl mx-auto px-5 md:px-12 pt-14 pb-4 space-y-6">
+
+    <!-- GDrive Source Tabs (On-Demand Lazy Load) -->
+    <div>
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-[11px] tracking-[0.22em] uppercase text-taupe">GDrive Collections (On-Demand)</span>
+        <button type="button" onclick="loadAllActiveSources()" id="btn-load-all" class="text-[11px] tracking-[0.16em] uppercase text-taupe hover:text-charcoal underline">
+          Load All Sources
+        </button>
+      </div>
+      <div id="source-tabs" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Search Box -->
+    <div class="bg-stone/60 border border-taupe/20 rounded-xl p-5 md:p-7 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-serif text-2xl md:text-3xl text-charcoal">Cari Venue atau Detail Dekorasi</h2>
+        </div>
+        <p id="search-summary" class="text-xs tracking-wider uppercase text-taupe">Menunggu...</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 mb-4">
+        <div class="md:col-span-8 relative">
+          <input
+            id="search-input"
+            type="text"
+            oninput="renderActiveView()"
+            placeholder="Ketik nama venue, outdoor, indoor, matrimony..."
+            class="w-full bg-sand border border-taupe/30 focus:border-charcoal focus:outline-none rounded-lg px-4 py-3 text-sm text-charcoal placeholder:text-taupe/60 transition"
+          >
+          <button
+            id="clear-search-btn"
+            type="button"
+            onclick="resetFilters()"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs uppercase tracking-wider text-taupe hover:text-charcoal px-2 py-1"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div class="md:col-span-4">
+          <select id="venue-select" onchange="renderActiveView()" class="w-full bg-sand border border-taupe/30 focus:border-charcoal focus:outline-none rounded-lg px-4 py-3 text-xs uppercase tracking-[0.16em] text-charcoal transition">
+            <option value="ALL">All Venues</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="quick-chips" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+  </section>
+
+  <!-- LOADER -->
+  <div id="loader" class="py-20 text-center px-6">
+    <div class="inline-block w-8 h-8 border-2 border-taupe border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p id="loader-text" class="text-xs tracking-[0.25em] uppercase text-taupe">Memuat koleksi aktif...</p>
+  </div>
+
+  <!-- MAIN GALLERY CONTAINER -->
+  <main id="portfolio-container" class="hidden"></main>
+
+  <!-- FOOTER -->
+  <footer class="bg-charcoal text-stone/70 py-14 px-6 md:px-12 mt-24">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      <div>
+        <h3 class="font-serif text-2xl text-white tracking-widest uppercase mb-1" id="footer-brand">ATELIER DÉCOR</h3>
+        <p class="text-xs tracking-wider text-stone/50" id="sync-status">Lazy On-Demand Gallery</p>
+      </div>
+      <div class="flex items-center space-x-3 text-xs tracking-[0.15em] uppercase">
+        <button type="button" onclick="refreshCurrentSource()" class="border border-stone/30 px-4 py-2 rounded hover:border-white hover:text-white transition">
+          Re-Scan Current
+        </button>
+        <a href="./admin.html" class="border border-stone/30 px-4 py-2 rounded hover:border-white hover:text-white transition">
+          Admin Portal
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- CLEAN FULLSCREEN PRESENTATION VIEW (SWIPE + SLIDESHOW)              -->
+  <!-- ===================================================================== -->
+  <div id="presentation-overlay" class="fixed inset-0 z-50 bg-[#141312] opacity-0 invisible flex flex-col justify-between p-3 sm:p-6 md:p-8 text-white select-none">
+    <!-- Top Bar Minimal -->
+    <div class="flex items-center justify-between gap-3 z-20">
+      <div class="min-w-0">
+        <span id="pres-category" class="text-[10px] sm:text-xs tracking-[0.22em] uppercase text-gold block truncate">VENUE • DETAIL</span>
+        <h4 id="pres-title" class="font-serif text-lg sm:text-2xl tracking-wide truncate">Photo Title</h4>
+      </div>
+
+      <div class="flex items-center space-x-2 sm:space-x-3 shrink-0">
+        <button type="button" onclick="toggleAutoPlay()" id="btn-autoplay" class="text-[10px] sm:text-xs tracking-[0.16em] uppercase border border-white/25 px-3 py-1.5 rounded-full hover:bg-white hover:text-charcoal transition">
+          Slideshow: OFF
+        </button>
+        <button type="button" onclick="toggleFullscreenMode()" title="Toggle Fullscreen" class="p-2 rounded-full border border-white/25 hover:bg-white hover:text-charcoal transition">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+          </svg>
+        </button>
+        <button type="button" onclick="closePresentation()" title="Exit Presentation" class="p-2 rounded-full bg-white/10 hover:bg-white hover:text-charcoal transition">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Swipeable Stage -->
+    <div id="swipe-stage" class="relative flex-1 flex items-center justify-center my-2 sm:my-4 overflow-hidden">
+      <button type="button" onclick="prevSlide()" aria-label="Previous" class="hidden sm:flex items-center justify-center absolute left-3 md:left-6 z-20 w-11 h-11 rounded-full bg-black/40 border border-white/15 hover:bg-white hover:text-charcoal transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+
+      <img id="pres-img" src="" alt="Presentation Slide" draggable="false" class="max-h-[82vh] max-w-[96vw] sm:max-w-[88vw] object-contain shadow-2xl transition-all duration-300 ease-out transform scale-95 opacity-0">
+
+      <button type="button" onclick="nextSlide()" aria-label="Next" class="hidden sm:flex items-center justify-center absolute right-3 md:right-6 z-20 w-11 h-11 rounded-full bg-black/40 border border-white/15 hover:bg-white hover:text-charcoal transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5l7 7-7 7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Bottom Hint & Counter -->
+    <div class="flex items-center justify-between text-[11px] tracking-[0.22em] text-stone/60 uppercase">
+      <span class="sm:hidden">Swipe Left / Right</span>
+      <span class="hidden sm:inline">Use ← / → or Swipe</span>
+      <span id="pres-counter">1 / 1</span>
+    </div>
+  </div>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
+    const INITIAL_BATCH = 24;
+
+    let sourcesMeta = [];
+    let loadedSourcesMap = {};
+    let defaultSourceId = '';
+    let activeSourceId = null;
+    let loadAllMode = false;
+    let activeQuickDetail = 'ALL';
+    let visibleSlidesFlat = [];
+    let currentSlideIndex = 0;
+    let slideInterval = null;
+    const venueLimits = {};
+
+    async function initGallery() {
+      const loader = document.getElementById('loader');
+      const loaderText = document.getElementById('loader-text');
+      loader.classList.remove('hidden');
+      loaderText.textContent = 'Mengambil daftar koleksi aktif...';
+
+      try {
+        const res = await fetch(GAS_API_URL);
+        const data = await res.json();
+        if (data.error) throw new Error(data.message);
+
+        sourcesMeta = data.sources || [];
+        defaultSourceId = data.defaultSourceId || '';
+        renderSourceTabs();
+
+        if (sourcesMeta.length === 0) {
+          loader.classList.add('hidden');
+          document.getElementById('portfolio-container').classList.remove('hidden');
+          document.getElementById('portfolio-container').innerHTML = `
+            <div class="py-20 text-center px-6">
+              <p class="font-serif text-2xl mb-2">Belum Ada Koleksi Aktif</p>
+              <p class="text-xs tracking-wider uppercase text-taupe">Buka Admin Portal untuk menambahkan link Google Drive.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramSourceId = urlParams.get('source');
+        const initialSource =
+          sourcesMeta.find(s => s.id === paramSourceId) ||
+          sourcesMeta.find(s => s.id === defaultSourceId) ||
+          sourcesMeta[0];
+
+        await selectSource(initialSource.id, false);
+      } catch (err) {
+        loaderText.textContent = `Gagal memuat: ${err.message}`;
       }
-      return createJsonResponse({
-        ok: true,
-        message: 'Link dihapus.',
-        sources: sources,
-        defaultSourceId: getDefaultSourceId()
-      });
     }
 
-    // Manajemen User & Role
-    let users = getUsersList();
+    function renderSourceTabs() {
+      const tabsEl = document.getElementById('source-tabs');
+      tabsEl.innerHTML = sourcesMeta.map(s => {
+        const isSelected = !loadAllMode && s.id === activeSourceId;
+        const isDefault = s.id === defaultSourceId;
+        return `
+          <button type="button" onclick="selectSource('${s.id}', false)" class="text-xs tracking-[0.15em] uppercase px-4 py-2 rounded-full transition ${
+            isSelected
+              ? 'bg-charcoal text-white'
+              : 'bg-stone/70 border border-taupe/25 text-taupe hover:border-charcoal hover:text-charcoal'
+          }">
+            ${s.label}${isDefault ? ' • Default' : ''}
+          </button>
+        `;
+      }).join('');
+    }
 
-    if (action === 'add_user') {
-      const name = String(body.name || '').trim();
-      const pin = String(body.pin || '').trim();
-      const role = body.role === 'admin' ? 'admin' : 'staff';
+    async function selectSource(sourceId, forceRefresh = false) {
+      loadAllMode = false;
+      activeSourceId = sourceId;
+      activeQuickDetail = 'ALL';
+      renderSourceTabs();
 
-      if (!name || pin.length < 4) {
-        return createJsonResponse({ error: true, message: 'Nama wajib diisi dan PIN minimal 4 karakter.' });
+      const loader = document.getElementById('loader');
+      const container = document.getElementById('portfolio-container');
+
+      if (!loadedSourcesMap[sourceId] || forceRefresh) {
+        loader.classList.remove('hidden');
+        container.classList.add('hidden');
+        document.getElementById('loader-text').textContent = 'Memuat koleksi terpilih...';
+
+        const url = `${GAS_API_URL}?sourceId=${encodeURIComponent(sourceId)}${forceRefresh ? '&refresh=true' : ''}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.error) {
+          document.getElementById('loader-text').textContent = data.message;
+          return;
+        }
+        loadedSourcesMap[sourceId] = data.source;
       }
-      if (users.some(u => String(u.pin).trim() === pin)) {
-        return createJsonResponse({ error: true, message: 'PIN sudah dipakai user lain. Gunakan PIN berbeda.' });
+
+      const currentData = loadedSourcesMap[sourceId];
+      if (currentData.coverImage) {
+        document.getElementById('hero-bg').style.backgroundImage = `url('${currentData.coverImage}')`;
+      }
+      document.getElementById('sync-status').textContent = `Source: ${currentData.label} • ${currentData.photoCount} foto`;
+
+      rebuildFiltersForSources([currentData]);
+      loader.classList.add('hidden');
+      container.classList.remove('hidden');
+      renderActiveView();
+    }
+
+    async function loadAllActiveSources() {
+      loadAllMode = true;
+      activeSourceId = null;
+      activeQuickDetail = 'ALL';
+      renderSourceTabs();
+
+      const loader = document.getElementById('loader');
+      const container = document.getElementById('portfolio-container');
+      loader.classList.remove('hidden');
+      container.classList.add('hidden');
+      document.getElementById('loader-text').textContent = 'Memuat semua koleksi aktif...';
+
+      const res = await fetch(`${GAS_API_URL}?loadAll=true`);
+      const data = await res.json();
+      if (data.error) return;
+
+      if (typeof data.defaultSourceId === 'string') {
+        defaultSourceId = data.defaultSourceId;
       }
 
-      const newUser = {
-        id: 'usr_' + new Date().getTime(),
-        name: name,
-        pin: pin,
-        role: role,
-        active: true
-      };
-      users.push(newUser);
-      saveUsersList(users);
-      return createJsonResponse({ ok: true, message: `User ${name} (${role}) ditambahkan.`, users: users });
-    }
-
-    if (action === 'update_user_role') {
-      const nextRole = body.role === 'admin' ? 'admin' : 'staff';
-      users = users.map(u => {
-        if (u.id === body.id) u.role = nextRole;
-        return u;
+      (data.sources || []).forEach(src => {
+        loadedSourcesMap[src.id] = src;
       });
-      saveUsersList(users);
-      return createJsonResponse({ ok: true, message: 'Role user diperbarui.', users: users });
-    }
 
-    if (action === 'toggle_user') {
-      users = users.map(u => {
-        if (u.id === body.id) u.active = !(u.active !== false);
-        return u;
-      });
-      saveUsersList(users);
-      return createJsonResponse({ ok: true, message: 'Status user diperbarui.', users: users });
-    }
-
-    if (action === 'delete_user') {
-      if (users.length <= 1) {
-        return createJsonResponse({ error: true, message: 'Minimal harus ada 1 user aktif.' });
+      const list = Object.values(loadedSourcesMap);
+      if (list[0] && list[0].coverImage) {
+        document.getElementById('hero-bg').style.backgroundImage = `url('${list[0].coverImage}')`;
       }
-      users = users.filter(u => u.id !== body.id);
-      saveUsersList(users);
-      return createJsonResponse({ ok: true, message: 'User dihapus.', users: users });
+      document.getElementById('sync-status').textContent = `All Sources Loaded (${list.length} koleksi)`;
+
+      rebuildFiltersForSources(list);
+      loader.classList.add('hidden');
+      container.classList.remove('hidden');
+      renderActiveView();
     }
 
-    return createJsonResponse({ error: true, message: 'Aksi tidak dikenali.' });
+    function refreshCurrentSource() {
+      if (loadAllMode) {
+        loadAllActiveSources();
+      } else if (activeSourceId) {
+        selectSource(activeSourceId, true);
+      }
+    }
 
-  } catch (err) {
-    return createJsonResponse({
-      error: true,
-      message: err && err.message ? err.message : String(err)
+    function rebuildFiltersForSources(sourceList) {
+      const allVenues = [];
+      const detailSet = new Set();
+
+      sourceList.forEach(src => {
+        (src.venues || []).forEach(v => {
+          allVenues.push({ ...v, sourceLabel: src.label });
+          (v.details || []).forEach(d => {
+            detailSet.add(d);
+            const leaf = d.split('•').pop().trim();
+            if (leaf) detailSet.add(leaf);
+          });
+        });
+      });
+
+      const venueSelect = document.getElementById('venue-select');
+      venueSelect.innerHTML = `<option value="ALL">All Venues (${allVenues.length})</option>`;
+      allVenues.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = `${v.name} (${v.items.length})`;
+        venueSelect.appendChild(opt);
+      });
+
+      const chipsEl = document.getElementById('quick-chips');
+      const details = Array.from(detailSet);
+      if (details.length === 0) {
+        chipsEl.innerHTML = '';
+        return;
+      }
+
+      chipsEl.innerHTML = `
+        <button type="button" onclick="selectQuickDetail('ALL')" data-chip="ALL" class="quick-chip text-[11px] tracking-[0.16em] uppercase px-4 py-1.5 rounded-full bg-charcoal text-white transition">
+          All Details
+        </button>
+        ${details.map(d => `
+          <button type="button" onclick="selectQuickDetail('${d.replace(/'/g, "\\'")}')" data-chip="${d.replace(/"/g, '&quot;')}" class="quick-chip text-[11px] tracking-[0.16em] uppercase px-4 py-1.5 rounded-full border border-taupe/30 bg-sand text-taupe hover:border-charcoal hover:text-charcoal transition">
+            ${d}
+          </button>
+        `).join('')}
+      `;
+    }
+
+    function selectQuickDetail(detail) {
+      activeQuickDetail = detail;
+      document.querySelectorAll('.quick-chip').forEach(btn => {
+        const selected = btn.dataset.chip === detail;
+        btn.classList.toggle('bg-charcoal', selected);
+        btn.classList.toggle('text-white', selected);
+        btn.classList.toggle('border', !selected);
+        btn.classList.toggle('border-taupe/30', !selected);
+        btn.classList.toggle('bg-sand', !selected);
+        btn.classList.toggle('text-taupe', !selected);
+      });
+      renderActiveView();
+    }
+
+    function resetFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('venue-select').value = 'ALL';
+      selectQuickDetail('ALL');
+    }
+
+    function renderActiveView() {
+      const container = document.getElementById('portfolio-container');
+      const navLinks = document.getElementById('nav-links');
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const selectedVenueId = document.getElementById('venue-select').value;
+      const isFiltering = Boolean(query) || activeQuickDetail !== 'ALL';
+
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !isFiltering && selectedVenueId === 'ALL');
+
+      const activeSources = loadAllMode
+        ? Object.values(loadedSourcesMap)
+        : (loadedSourcesMap[activeSourceId] ? [loadedSourcesMap[activeSourceId]] : []);
+
+      container.innerHTML = '';
+      navLinks.innerHTML = '';
+      visibleSlidesFlat = [];
+
+      let totalPhotos = 0;
+      let totalVenues = 0;
+
+      activeSources.forEach(src => {
+        (src.venues || []).forEach((venue, idx) => {
+          if (selectedVenueId !== 'ALL' && venue.id !== selectedVenueId) return;
+
+          const venueMatch = !query ||
+            venue.name.toLowerCase().includes(query) ||
+            (venue.description || '').toLowerCase().includes(query) ||
+            (src.label || '').toLowerCase().includes(query);
+
+          const filteredItems = (venue.items || []).filter(item => {
+            const detailMatch = activeQuickDetail === 'ALL' ||
+              item.detail.toLowerCase().includes(activeQuickDetail.toLowerCase());
+            if (!detailMatch) return false;
+            if (!query) return true;
+            return venueMatch ||
+              item.name.toLowerCase().includes(query) ||
+              item.detail.toLowerCase().includes(query);
+          });
+
+          if (filteredItems.length === 0) return;
+
+          totalVenues += 1;
+          totalPhotos += filteredItems.length;
+
+          const sectionId = `v-${venue.id}`;
+          const navA = document.createElement('a');
+          navA.href = `#${sectionId}`;
+          navA.className = 'hover:text-gold transition';
+          navA.textContent = venue.name;
+          navLinks.appendChild(navA);
+
+          const limit = isFiltering ? filteredItems.length : (venueLimits[venue.id] || INITIAL_BATCH);
+          const displayed = filteredItems.slice(0, limit);
+          const remaining = filteredItems.length - displayed.length;
+
+          const itemsHtml = displayed.map(item => {
+            const slideIdx = visibleSlidesFlat.length;
+            visibleSlidesFlat.push({ ...item, venueName: venue.name });
+
+            return `
+              <div class="masonry-item gallery-card">
+                <div onclick="openPresentation(${slideIdx})" class="img-zoom-wrapper group relative overflow-hidden rounded-md bg-stone/60 cursor-pointer shadow-sm hover:shadow-xl transition-shadow duration-500">
+                  <img src="${item.thumbUrl}" alt="${item.name}" loading="lazy" decoding="async" class="w-full h-auto object-cover block">
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400 flex flex-col justify-end p-5 md:p-6 text-white">
+                    <span class="text-[10px] tracking-[0.24em] uppercase text-gold mb-1">${item.detail}</span>
+                    <p class="font-serif text-lg md:text-xl tracking-wide leading-snug">${item.name}</p>
+                  </div>
+                </div>
+                <div class="pt-2.5 px-1 flex items-center justify-between text-[11px] tracking-[0.15em] uppercase text-taupe">
+                  <span class="truncate">${item.detail}</span>
+                  <span class="text-charcoal/70 ml-2 shrink-0">View</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          const loadMoreBtn = remaining > 0 ? `
+            <div class="text-center mt-8">
+              <button type="button" onclick="loadMoreVenue('${venue.id}')" class="text-xs tracking-[0.2em] uppercase border border-charcoal text-charcoal px-7 py-3 rounded-full hover:bg-charcoal hover:text-white transition">
+                Load More (${remaining} Remaining)
+              </button>
+            </div>
+          ` : '';
+
+          const sec = document.createElement('section');
+          sec.id = sectionId;
+          sec.className = 'pt-8';
+          sec.innerHTML = `
+            <div class="parallax-section h-[52vh] md:h-[62vh] w-full flex items-center justify-center text-center text-white my-8">
+              <div class="parallax-bg" style="background-image: url('${displayed[0].highResUrl}');"></div>
+              <div class="absolute inset-0 bg-charcoal/45 z-10"></div>
+              <div class="relative z-20 px-6 max-w-3xl mx-auto">
+                <span class="text-xs tracking-[0.35em] uppercase text-gold block mb-2">${src.label} • Venue 0${idx + 1}</span>
+                <h2 class="font-serif text-4xl md:text-6xl font-normal tracking-wide mb-3">${venue.name}</h2>
+                ${venue.description ? `<p class="text-sm md:text-base font-light text-stone/90 max-w-xl mx-auto">${venue.description}</p>` : ''}
+              </div>
+            </div>
+            <div class="max-w-7xl mx-auto px-5 md:px-12 py-6">
+              <div class="masonry-grid">${itemsHtml}</div>
+              ${loadMoreBtn}
+            </div>
+          `;
+          container.appendChild(sec);
+        });
+      });
+
+      const summary = document.getElementById('search-summary');
+      if (totalPhotos === 0) {
+        summary.textContent = '0 hasil';
+        container.innerHTML = `
+          <div class="py-20 text-center">
+            <p class="font-serif text-2xl mb-4">Tidak Ada Hasil</p>
+            <button type="button" onclick="resetFilters()" class="text-xs tracking-[0.2em] uppercase bg-charcoal text-white px-6 py-2.5 rounded-full">Reset</button>
+          </div>
+        `;
+      } else {
+        summary.textContent = `${totalPhotos} foto pada ${totalVenues} venue`;
+      }
+    }
+
+    function loadMoreVenue(venueId) {
+      venueLimits[venueId] = (venueLimits[venueId] || INITIAL_BATCH) + INITIAL_BATCH;
+      renderActiveView();
+    }
+
+    window.addEventListener('scroll', () => {
+      const scrollY = window.scrollY;
+      const navbar = document.getElementById('navbar');
+      if (scrollY > window.innerHeight * 0.8) {
+        navbar.classList.add('bg-sand/95', 'backdrop-blur-md', 'text-charcoal', 'shadow-sm');
+        navbar.classList.remove('text-white');
+      } else {
+        navbar.classList.remove('bg-sand/95', 'backdrop-blur-md', 'text-charcoal', 'shadow-sm');
+        navbar.classList.add('text-white');
+      }
+
+      requestAnimationFrame(() => {
+        document.querySelectorAll('.parallax-section').forEach(section => {
+          const rect = section.getBoundingClientRect();
+          if (rect.top < window.innerHeight && rect.bottom > 0) {
+            const bg = section.querySelector('.parallax-bg');
+            if (bg) bg.style.transform = `translate3d(0, ${-(rect.top * 0.25)}px, 0)`;
+          }
+        });
+      });
     });
-  }
-}
 
-function getOrScanSource(sourceObj, forceRefresh, allSources) {
-  if (!forceRefresh) {
-    const cached = readScanCache(sourceObj.id);
-    if (cached) return cached;
-  }
+    // Clean Presentation Mode (Fullscreen + Swipe + Slideshow)
+    function openPresentation(index) {
+      if (visibleSlidesFlat.length === 0) return;
+      currentSlideIndex = index;
+      const overlay = document.getElementById('presentation-overlay');
+      overlay.classList.remove('opacity-0', 'invisible');
+      document.body.style.overflow = 'hidden';
+      updatePresentationSlide();
+    }
 
-  const rootFolder = DriveApp.getFolderById(sourceObj.folderId);
-  const scanResult = {
-    id: sourceObj.id,
-    label: sourceObj.label || rootFolder.getName(),
-    folderName: rootFolder.getName(),
-    note: sourceObj.note || '',
-    lastUpdated: new Date().toISOString(),
-    photoCount: 0,
-    coverImage: '',
-    venues: []
-  };
-
-  const venueFolders = rootFolder.getFolders();
-  const venueList = [];
-  while (venueFolders.hasNext()) {
-    venueList.push(venueFolders.next());
-  }
-  venueList.sort((a, b) => a.getName().localeCompare(b.getName()));
-
-  if (venueList.length > 0) {
-    venueList.forEach(venueFolder => {
-      const venueObj = {
-        id: venueFolder.getId(),
-        name: cleanFolderName(venueFolder.getName()),
-        description: venueFolder.getDescription() || '',
-        details: [],
-        items: []
-      };
-
-      addImagesFromFolder(venueFolder, venueObj, 'General');
-      scanSubFoldersRecursive(venueFolder, venueObj, []);
-
-      if (venueObj.items.length > 0) {
-        venueObj.coverImage = venueObj.items[0].highResUrl;
-        scanResult.photoCount += venueObj.items.length;
-        scanResult.venues.push(venueObj);
+    function closePresentation() {
+      const overlay = document.getElementById('presentation-overlay');
+      overlay.classList.add('opacity-0', 'invisible');
+      document.body.style.overflow = '';
+      stopAutoPlay();
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
       }
+    }
+
+    function toggleFullscreenMode() {
+      const overlay = document.getElementById('presentation-overlay');
+      if (!document.fullscreenElement) overlay.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    function updatePresentationSlide() {
+      const item = visibleSlidesFlat[currentSlideIndex];
+      if (!item) return;
+      const img = document.getElementById('pres-img');
+      img.classList.remove('scale-100', 'opacity-100');
+      img.classList.add('scale-95', 'opacity-0');
+
+      setTimeout(() => {
+        img.src = item.highResUrl;
+        document.getElementById('pres-category').textContent = `${item.venueName} • ${item.detail}`;
+        document.getElementById('pres-title').textContent = item.name;
+        document.getElementById('pres-counter').textContent = `${currentSlideIndex + 1} / ${visibleSlidesFlat.length}`;
+        img.onload = () => {
+          img.classList.remove('scale-95', 'opacity-0');
+          img.classList.add('scale-100', 'opacity-100');
+        };
+      }, 120);
+    }
+
+    function nextSlide() {
+      if (visibleSlidesFlat.length === 0) return;
+      currentSlideIndex = (currentSlideIndex + 1) % visibleSlidesFlat.length;
+      updatePresentationSlide();
+    }
+
+    function prevSlide() {
+      if (visibleSlidesFlat.length === 0) return;
+      currentSlideIndex = (currentSlideIndex - 1 + visibleSlidesFlat.length) % visibleSlidesFlat.length;
+      updatePresentationSlide();
+    }
+
+    function startPresentationMode() {
+      if (visibleSlidesFlat.length === 0) return;
+      openPresentation(0);
+      toggleAutoPlay(true);
+    }
+
+    function toggleAutoPlay(forceOn = false) {
+      const btn = document.getElementById('btn-autoplay');
+      if (slideInterval && !forceOn) {
+        stopAutoPlay();
+      } else {
+        clearInterval(slideInterval);
+        slideInterval = setInterval(nextSlide, 4000);
+        btn.textContent = 'Slideshow: ON';
+        btn.classList.add('bg-gold', 'text-charcoal', 'border-gold');
+      }
+    }
+
+    function stopAutoPlay() {
+      clearInterval(slideInterval);
+      slideInterval = null;
+      const btn = document.getElementById('btn-autoplay');
+      btn.textContent = 'Slideshow: OFF';
+      btn.classList.remove('bg-gold', 'text-charcoal', 'border-gold');
+    }
+
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const swipeStage = document.getElementById('swipe-stage');
+    swipeStage.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    swipeStage.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchEndX - touchStartX;
+      if (Math.abs(diff) > 45) {
+        if (diff < 0) nextSlide();
+        else prevSlide();
+      }
+    }, { passive: true });
+
+    document.addEventListener('keydown', (e) => {
+      const pres = document.getElementById('presentation-overlay');
+      if (pres.classList.contains('invisible')) return;
+      if (e.key === 'ArrowRight') nextSlide();
+      if (e.key === 'ArrowLeft') prevSlide();
+      if (e.key === 'Escape') closePresentation();
     });
-  } else {
-    const fallbackVenue = {
-      id: rootFolder.getId(),
-      name: cleanFolderName(rootFolder.getName()),
-      description: rootFolder.getDescription() || '',
-      details: [],
-      items: []
-    };
-    addImagesFromFolder(rootFolder, fallbackVenue, 'General');
-    scanSubFoldersRecursive(rootFolder, fallbackVenue, []);
 
-    if (fallbackVenue.items.length > 0) {
-      fallbackVenue.coverImage = fallbackVenue.items[0].highResUrl;
-      scanResult.photoCount += fallbackVenue.items.length;
-      scanResult.venues.push(fallbackVenue);
-    }
-  }
-
-  if (scanResult.venues.length > 0) {
-    scanResult.coverImage = scanResult.venues[0].coverImage;
-  }
-
-  writeScanCache(sourceObj.id, scanResult);
-
-  const updatedList = allSources.map(s => {
-    if (s.id === sourceObj.id) {
-      s.lastScan = scanResult.lastUpdated;
-      s.photoCount = scanResult.photoCount;
-      s.venueCount = scanResult.venues.length;
-    }
-    return s;
-  });
-  saveSourcesList(updatedList);
-
-  return scanResult;
-}
-
-function writeScanCache(sourceId, dataObj) {
-  const jsonStr = JSON.stringify(dataObj);
-  const cache = CacheService.getScriptCache();
-  const chunkSize = 80000;
-  const totalChunks = Math.ceil(jsonStr.length / chunkSize);
-
-  if (totalChunks <= 20) {
-    for (let i = 0; i < totalChunks; i++) {
-      cache.put(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_${i}`, jsonStr.substring(i * chunkSize, (i + 1) * chunkSize), CACHE_DURATION);
-    }
-    cache.put(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_META`, JSON.stringify({ chunks: totalChunks }), CACHE_DURATION);
-  }
-}
-
-function readScanCache(sourceId) {
-  const cache = CacheService.getScriptCache();
-  const metaRaw = cache.get(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_META`);
-  if (!metaRaw) return null;
-
-  try {
-    const meta = JSON.parse(metaRaw);
-    let out = '';
-    for (let i = 0; i < meta.chunks; i++) {
-      const part = cache.get(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_${i}`);
-      if (part === null) return null;
-      out += part;
-    }
-    return JSON.parse(out);
-  } catch (e) {
-    return null;
-  }
-}
-
-function clearScanCache(sourceId) {
-  const cache = CacheService.getScriptCache();
-  const metaRaw = cache.get(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_META`);
-  cache.remove(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_META`);
-  if (metaRaw) {
-    try {
-      const meta = JSON.parse(metaRaw);
-      for (let i = 0; i < meta.chunks; i++) {
-        cache.remove(`${PROP_SCAN_CACHE_PREFIX}${sourceId}_${i}`);
-      }
-    } catch (e) {}
-  }
-}
-
-function scanSubFoldersRecursive(parentFolder, venueObj, pathStack) {
-  const subFolders = parentFolder.getFolders();
-  const folderList = [];
-  while (subFolders.hasNext()) {
-    folderList.push(subFolders.next());
-  }
-  folderList.sort((a, b) => a.getName().localeCompare(b.getName()));
-
-  folderList.forEach(sub => {
-    const cleanName = cleanFolderName(sub.getName());
-    const nextStack = pathStack.concat([cleanName]);
-    const detailLabel = nextStack.join(' • ');
-
-    if (!venueObj.details.includes(detailLabel)) {
-      venueObj.details.push(detailLabel);
-    }
-
-    addImagesFromFolder(sub, venueObj, detailLabel);
-    scanSubFoldersRecursive(sub, venueObj, nextStack);
-  });
-}
-
-function addImagesFromFolder(folder, venueObj, detailLabel) {
-  const files = folder.getFiles();
-  const fileList = [];
-  while (files.hasNext()) {
-    fileList.push(files.next());
-  }
-  fileList.sort((a, b) => a.getName().localeCompare(b.getName()));
-
-  fileList.forEach(file => {
-    const mime = file.getMimeType() || '';
-    if (mime.startsWith('image/')) {
-      const fileId = file.getId();
-      venueObj.items.push({
-        id: fileId,
-        name: file.getName().replace(/\.[^/.]+$/, ''),
-        detail: detailLabel,
-        thumbUrl: `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`,
-        highResUrl: `https://drive.google.com/thumbnail?id=${fileId}&sz=w2000`
-      });
-    }
-  });
-}
-
-function cleanFolderName(name) {
-  return String(name || '').replace(/^\d+[\s-_]+/, '').trim();
-}
-
-function createJsonResponse(data) {
-  return ContentService
-    .createTextOutput(JSON.stringify(data))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+    window.addEventListener('DOMContentLoaded', initGallery);
+  </script>
+</body>
+</html>
