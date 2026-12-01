@@ -124,7 +124,7 @@
           </div>
         </form>
 
-        <!-- Daftar Link GDrive -->
+        <!-- Daftar Link / Project GDrive -->
         <div id="sources-list" class="space-y-3"></div>
       </section>
 
@@ -170,6 +170,83 @@
     </div>
   </main>
 
+  <!-- MODAL EDIT PROJECT & DETAILS -->
+  <div id="edit-source-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-sand border border-taupe/30 rounded-2xl max-w-2xl w-full p-6 md:p-7 shadow-xl space-y-5 my-8">
+      <div class="flex items-center justify-between border-b border-taupe/20 pb-3">
+        <div>
+          <span class="text-[10px] tracking-[0.22em] uppercase text-taupe block">Manage Project &amp; Details</span>
+          <h3 class="font-serif text-2xl md:text-3xl">Edit Project &amp; Details</h3>
+        </div>
+        <button type="button" onclick="closeEditSourceModal()" class="text-xs uppercase tracking-wider text-taupe hover:text-charcoal px-2.5 py-1 rounded-lg border border-taupe/30">
+          Tutup
+        </button>
+      </div>
+
+      <form onsubmit="handleSaveEditSource(event)" class="space-y-5">
+        <input id="edit-src-id" type="hidden">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Label / Nama Project *</label>
+            <input id="edit-src-label" type="text" required class="w-full bg-white border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+
+          <div>
+            <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Catatan Ringkas</label>
+            <input id="edit-src-note" type="text" placeholder="Contoh: Concept / Venue Notes" class="w-full bg-white border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] tracking-[0.2em] uppercase text-taupe mb-1.5">Google Drive Folder Link / ID *</label>
+          <input id="edit-src-url" type="text" required class="w-full bg-white border border-taupe/30 rounded-lg px-3.5 py-2.5 text-sm focus:border-charcoal focus:outline-none">
+          <p class="text-[11px] text-taupe mt-1">Jika folder/ID Google Drive diganti, sistem akan otomatis melakukan scan ulang saat disimpan.</p>
+        </div>
+
+        <!-- Kelola Details Project -->
+        <div class="bg-white/80 border border-taupe/25 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label class="block text-[10px] tracking-[0.2em] uppercase text-charcoal font-semibold">Kelola Details Project</label>
+              <p class="text-[11px] text-taupe">Klik preset cepat atau tambah detail kustom (pisahkan dengan koma atau Enter).</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="togglePresetDetail('Indoor')" class="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-taupe/35 bg-sand hover:border-charcoal transition">+ Indoor</button>
+              <button type="button" onclick="togglePresetDetail('Outdoor')" class="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-taupe/35 bg-sand hover:border-charcoal transition">+ Outdoor</button>
+              <button type="button" onclick="togglePresetDetail('Matrimony')" class="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-taupe/35 bg-sand hover:border-charcoal transition">+ Matrimony</button>
+              <button type="button" onclick="togglePresetDetail('Reception')" class="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-taupe/35 bg-sand hover:border-charcoal transition">+ Reception</button>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input
+              id="edit-detail-input"
+              type="text"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addDetailFromInput();}"
+              placeholder="Tambah detail baru, misal: Akad, VIP Lounge, Photobooth..."
+              class="flex-1 bg-sand border border-taupe/30 rounded-lg px-3.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+            >
+            <button type="button" onclick="addDetailFromInput()" class="text-[11px] tracking-[0.15em] uppercase bg-charcoal text-white px-4 py-2 rounded-lg hover:bg-taupe transition shrink-0">
+              + Detail
+            </button>
+          </div>
+
+          <div id="edit-details-chips" class="flex flex-wrap gap-2 pt-1 min-h-[28px]"></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditSourceModal()" class="text-xs tracking-[0.16em] uppercase border border-taupe/40 px-4 py-2.5 rounded-full hover:border-charcoal transition">
+            Batal
+          </button>
+          <button type="submit" class="text-xs tracking-[0.18em] uppercase bg-charcoal text-white px-6 py-2.5 rounded-full hover:bg-taupe transition">
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
 
@@ -177,6 +254,7 @@
     let sourcesData = [];
     let usersData = [];
     let defaultSourceId = '';
+    let editingDetailsList = [];
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('global-status');
@@ -234,7 +312,7 @@
       const isAdmin = currentUser.role === 'admin';
       document.getElementById('source-add-form').classList.toggle('hidden', !isAdmin);
       document.getElementById('source-role-hint').textContent = isAdmin
-        ? 'Role Admin: dapat menambah, mengatur default, mengaktifkan/menyembunyikan, scan ulang, atau menghapus link.'
+        ? 'Role Admin: dapat menambah, mengedit project & details, mengatur default, mengaktifkan/menyembunyikan, scan ulang, atau menghapus link.'
         : 'Role Staff: dapat memindai ulang (Re-Scan) link yang tersedia.';
 
       document.getElementById('user-add-form').classList.toggle('hidden', !isAdmin);
@@ -250,6 +328,8 @@
       sourcesData = [];
       usersData = [];
       defaultSourceId = '';
+      editingDetailsList = [];
+      closeEditSourceModal();
       document.getElementById('pin-input').value = '';
       document.getElementById('workspace').classList.add('hidden');
       document.getElementById('session-badge').classList.add('hidden');
@@ -274,6 +354,15 @@
         : 'text-xs tracking-[0.18em] uppercase px-5 py-2.5 rounded-full border border-taupe/30 text-taupe hover:border-charcoal hover:text-charcoal transition';
     }
 
+    function getSourceDetails(src) {
+      if (!src) return [];
+      if (Array.isArray(src.details) && src.details.length > 0) return src.details;
+      if (typeof src.details === 'string' && src.details.trim()) {
+        return src.details.split(',').map(d => d.trim()).filter(Boolean);
+      }
+      return [];
+    }
+
     function renderSources() {
       const listEl = document.getElementById('sources-list');
       const isAdmin = currentUser && currentUser.role === 'admin';
@@ -286,9 +375,14 @@
       listEl.innerHTML = sourcesData.map(s => {
         const active = s.active !== false;
         const isDefault = s.id === defaultSourceId;
+        const details = getSourceDetails(s);
         const meta = s.lastScan
           ? `${s.photoCount || 0} foto • ${s.venueCount || 0} venue • Scan: ${new Date(s.lastScan).toLocaleString('id-ID')}`
           : 'Belum di-scan';
+
+        const detailsBadges = details.length > 0
+          ? `<div class="flex flex-wrap gap-1.5 pt-1.5">${details.map(d => `<span class="text-[10px] tracking-[0.14em] uppercase px-2.5 py-0.5 rounded-full border border-taupe/30 bg-sand text-charcoal">${d}</span>`).join('')}</div>`
+          : '';
 
         return `
           <div class="bg-white/85 border border-taupe/20 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${active ? '' : 'opacity-60'}">
@@ -301,6 +395,7 @@
               </div>
               <p class="text-xs text-taupe truncate">${s.url}</p>
               <p class="text-[11px] text-taupe/80">${meta}${s.note ? ` • ${s.note}` : ''}</p>
+              ${detailsBadges}
             </div>
 
             <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -308,6 +403,9 @@
                 Re-Scan
               </button>
               ${isAdmin ? `
+                <button type="button" onclick="openEditSourceModal('${s.id}')" class="text-[11px] tracking-[0.15em] uppercase border border-charcoal bg-sand text-charcoal px-3.5 py-2 rounded-lg hover:bg-charcoal hover:text-white transition">
+                  Edit
+                </button>
                 ${!isDefault ? `
                   <button type="button" onclick="sendPost({ action: 'set_default_source', id: '${s.id}' })" class="text-[11px] tracking-[0.15em] uppercase border border-gold/60 text-charcoal px-3 py-2 rounded-lg hover:bg-gold/20 transition">
                     Set Default
@@ -324,6 +422,108 @@
           </div>
         `;
       }).join('');
+    }
+
+    function openEditSourceModal(sourceId) {
+      const target = sourcesData.find(s => s.id === sourceId);
+      if (!target) return;
+
+      document.getElementById('edit-src-id').value = target.id;
+      document.getElementById('edit-src-label').value = target.label || '';
+      document.getElementById('edit-src-url').value = target.url || '';
+      document.getElementById('edit-src-note').value = target.note || '';
+      document.getElementById('edit-detail-input').value = '';
+
+      editingDetailsList = [...getSourceDetails(target)];
+      renderEditingDetailsChips();
+
+      const modal = document.getElementById('edit-source-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditSourceModal() {
+      const modal = document.getElementById('edit-source-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderEditingDetailsChips() {
+      const wrap = document.getElementById('edit-details-chips');
+      if (editingDetailsList.length === 0) {
+        wrap.innerHTML = `<span class="text-[11px] text-taupe/70 italic">Belum ada details khusus pada project ini.</span>`;
+        return;
+      }
+
+      wrap.innerHTML = editingDetailsList.map((d, idx) => `
+        <span class="inline-flex items-center gap-1.5 text-[11px] tracking-[0.12em] uppercase bg-stone text-charcoal px-3 py-1 rounded-full">
+          <span>${d}</span>
+          <button type="button" onclick="removeEditingDetail(${idx})" aria-label="Hapus detail" class="text-taupe hover:text-red-700 font-semibold leading-none">
+            ×
+          </button>
+        </span>
+      `).join('');
+    }
+
+    function togglePresetDetail(detailName) {
+      const existsIdx = editingDetailsList.findIndex(item => item.toLowerCase() === detailName.toLowerCase());
+      if (existsIdx >= 0) {
+        editingDetailsList.splice(existsIdx, 1);
+      } else {
+        editingDetailsList.push(detailName);
+      }
+      renderEditingDetailsChips();
+    }
+
+    function addDetailFromInput() {
+      const input = document.getElementById('edit-detail-input');
+      const raw = input.value.trim();
+      if (!raw) return;
+
+      const parts = raw.split(',').map(p => p.trim()).filter(Boolean);
+      parts.forEach(p => {
+        if (!editingDetailsList.some(existing => existing.toLowerCase() === p.toLowerCase())) {
+          editingDetailsList.push(p);
+        }
+      });
+
+      input.value = '';
+      renderEditingDetailsChips();
+    }
+
+    function removeEditingDetail(index) {
+      editingDetailsList.splice(index, 1);
+      renderEditingDetailsChips();
+    }
+
+    async function handleSaveEditSource(e) {
+      e.preventDefault();
+      // Jika masih ada teks yang belum ditekan tombol + Detail, masukkan juga otomatis
+      const pendingDetail = document.getElementById('edit-detail-input').value.trim();
+      if (pendingDetail) {
+        addDetailFromInput();
+      }
+
+      const id = document.getElementById('edit-src-id').value;
+      const label = document.getElementById('edit-src-label').value.trim();
+      const url = document.getElementById('edit-src-url').value.trim();
+      const note = document.getElementById('edit-src-note').value.trim();
+      const details = [...editingDetailsList];
+
+      await sendPost(
+        {
+          action: 'edit_source',
+          id,
+          label,
+          url,
+          note,
+          details,
+          projectDetails: details
+        },
+        () => {
+          closeEditSourceModal();
+        }
+      );
     }
 
     function renderUsers() {
