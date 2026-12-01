@@ -251,6 +251,7 @@
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
 
     let currentUser = null;
+    let activePin = '';
     let sourcesData = [];
     let usersData = [];
     let defaultSourceId = '';
@@ -285,7 +286,8 @@
           throw new Error(data.message || 'PIN salah.');
         }
 
-        currentUser = data.user;
+        activePin = pin;
+        currentUser = { ...data.user, pin };
         sourcesData = data.sources || [];
         usersData = data.users || [];
         defaultSourceId = data.defaultSourceId || '';
@@ -325,6 +327,7 @@
 
     function logoutSession() {
       currentUser = null;
+      activePin = '';
       sourcesData = [];
       usersData = [];
       defaultSourceId = '';
@@ -593,14 +596,17 @@
     }
 
     async function sendPost(payload, onSuccess) {
-      if (!currentUser) return;
+      if (!currentUser || !activePin) {
+        showToast('Sesi kosong. Silakan login ulang.', true);
+        return;
+      }
       showToast('Memproses perubahan ke Google Apps Script...');
 
       try {
         const res = await fetch(GAS_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ ...payload, actorPin: currentUser.pin })
+          body: JSON.stringify({ ...payload, actorPin: activePin })
         });
         const data = await res.json();
         if (data.error) throw new Error(data.message);
