@@ -111,7 +111,7 @@
 
   <!-- HERO PARALLAX SECTION -->
   <header class="parallax-section h-screen w-full flex items-center justify-center text-center text-white">
-    <div id="hero-bg" class="parallax-bg bg-charcoal transition-opacity duration-1000" style="background-image: url('https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=2000&q=80');"></div>
+    <div id="hero-bg" class="parallax-bg bg-charcoal transition-opacity duration-1000" style="background-image: url('https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1600&q=75');"></div>
     <div class="absolute inset-0 bg-black/40 z-10"></div>
 
     <div class="relative z-20 px-6 max-w-4xl mx-auto">
@@ -271,7 +271,9 @@
 
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwOnGdvj9y7_3TDK5NN_j8Q0MR4geZfKUEQBFSBbV4MovJgU10Kqtdg3_dQKzdCvTN2cw/exec';
-    const INITIAL_BATCH = 24;
+    const INITIAL_BATCH = 18;
+    const CACHE_KEY = 'DUSTY_ART_FAST_CACHE_V1';
+    const TIMEOUT_MS = 12000;
 
     let sourcesMeta = [];
     let loadedSourcesMap = {};
@@ -284,15 +286,74 @@
     let slideInterval = null;
     const venueLimits = {};
 
+    function saveCache() {
+      try {
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+          sourcesMeta,
+          loadedSourcesMap,
+          defaultSourceId
+        }));
+      } catch (e) {}
+    }
+
+    function loadCache() {
+      try {
+        const raw = sessionStorage.getItem(CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.sourcesMeta) || !parsed.sourcesMeta.length) return false;
+        sourcesMeta = parsed.sourcesMeta;
+        loadedSourcesMap = parsed.loadedSourcesMap || {};
+        defaultSourceId = parsed.defaultSourceId || '';
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function fetchJson(url, timeoutMs = TIMEOUT_MS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function initGallery() {
       const loader = document.getElementById('loader');
       const loaderText = document.getElementById('loader-text');
+      const container = document.getElementById('portfolio-container');
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramSourceId = urlParams.get('source');
+
+      if (loadCache()) {
+        renderSourceTabs();
+        const target =
+          sourcesMeta.find(s => s.id === paramSourceId) ||
+          sourcesMeta.find(s => s.id === defaultSourceId) ||
+          sourcesMeta[0];
+
+        if (target && loadedSourcesMap[target.id]) {
+          loadAllMode = false;
+          activeSourceId = target.id;
+          renderSourceTabs();
+          applySourceData(loadedSourcesMap[target.id]);
+          loader.classList.add('hidden');
+          container.classList.remove('hidden');
+          syncInBackground(target.id);
+          return;
+        }
+      }
+
       loader.classList.remove('hidden');
       loaderText.textContent = 'Mengambil daftar koleksi aktif...';
 
       try {
-        const res = await fetch(GAS_API_URL);
-        const data = await res.json();
+        const data = await fetchJson(GAS_API_URL);
         if (data.error) throw new Error(data.message);
 
         sourcesMeta = data.sources || [];
@@ -301,8 +362,8 @@
 
         if (sourcesMeta.length === 0) {
           loader.classList.add('hidden');
-          document.getElementById('portfolio-container').classList.remove('hidden');
-          document.getElementById('portfolio-container').innerHTML = `
+          container.classList.remove('hidden');
+          container.innerHTML = `
             <div class="py-20 text-center px-6">
               <p class="font-serif text-2xl mb-2">Belum Ada Koleksi Aktif</p>
               <p class="text-xs tracking-wider uppercase text-taupe">Buka Admin Portal untuk menambahkan link Google Drive.</p>
@@ -311,8 +372,6 @@
           return;
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const paramSourceId = urlParams.get('source');
         const initialSource =
           sourcesMeta.find(s => s.id === paramSourceId) ||
           sourcesMeta.find(s => s.id === defaultSourceId) ||
@@ -320,8 +379,31 @@
 
         await selectSource(initialSource.id, false);
       } catch (err) {
-        loaderText.textContent = `Gagal memuat: ${err.message}`;
+        loaderText.textContent = err.name === 'AbortError'
+          ? 'Koneksi timeout. Muat ulang halaman.'
+          : `Gagal memuat: ${err.message}`;
       }
+    }
+
+    async function syncInBackground(sourceId) {
+      try {
+        const meta = await fetchJson(GAS_API_URL);
+        if (meta && !meta.error) {
+          sourcesMeta = meta.sources || sourcesMeta;
+          defaultSourceId = meta.defaultSourceId || defaultSourceId;
+          renderSourceTabs();
+        }
+        if (sourceId) {
+          const fresh = await fetchJson(`${GAS_API_URL}?sourceId=${encodeURIComponent(sourceId)}`);
+          if (fresh && !fresh.error && fresh.source) {
+            loadedSourcesMap[sourceId] = fresh.source;
+            saveCache();
+            if (!loadAllMode && activeSourceId === sourceId) {
+              applySourceData(fresh.source);
+            }
+          }
+        }
+      } catch (e) {}
     }
 
     function renderSourceTabs() {
@@ -341,6 +423,17 @@
       }).join('');
     }
 
+    function applySourceData(currentData) {
+      if (!currentData) return;
+      const heroImg = currentData.coverImage ? currentData.coverImage.replace('=w2000', '=w1200') : '';
+      if (heroImg) {
+        document.getElementById('hero-bg').style.backgroundImage = `url('${heroImg}')`;
+      }
+      document.getElementById('sync-status').textContent = `Dusty Art • ${currentData.label} • ${currentData.photoCount} foto`;
+      rebuildFiltersForSources([currentData]);
+      renderActiveView();
+    }
+
     async function selectSource(sourceId, forceRefresh = false) {
       loadAllMode = false;
       activeSourceId = sourceId;
@@ -350,31 +443,37 @@
       const loader = document.getElementById('loader');
       const container = document.getElementById('portfolio-container');
 
-      if (!loadedSourcesMap[sourceId] || forceRefresh) {
-        loader.classList.remove('hidden');
-        container.classList.add('hidden');
-        document.getElementById('loader-text').textContent = 'Memuat koleksi terpilih...';
+      if (loadedSourcesMap[sourceId] && !forceRefresh) {
+        loader.classList.add('hidden');
+        container.classList.remove('hidden');
+        applySourceData(loadedSourcesMap[sourceId]);
+        syncInBackground(sourceId);
+        return;
+      }
 
+      loader.classList.remove('hidden');
+      container.classList.add('hidden');
+      document.getElementById('loader-text').textContent = 'Memuat koleksi terpilih...';
+
+      try {
         const url = `${GAS_API_URL}?sourceId=${encodeURIComponent(sourceId)}${forceRefresh ? '&refresh=true' : ''}`;
-        const res = await fetch(url);
-        const data = await res.json();
+        const data = await fetchJson(url, forceRefresh ? 25000 : TIMEOUT_MS);
         if (data.error) {
           document.getElementById('loader-text').textContent = data.message;
           return;
         }
         loadedSourcesMap[sourceId] = data.source;
-      }
+        if (typeof data.defaultSourceId === 'string') defaultSourceId = data.defaultSourceId;
+        saveCache();
 
-      const currentData = loadedSourcesMap[sourceId];
-      if (currentData.coverImage) {
-        document.getElementById('hero-bg').style.backgroundImage = `url('${currentData.coverImage}')`;
+        loader.classList.add('hidden');
+        container.classList.remove('hidden');
+        applySourceData(data.source);
+      } catch (err) {
+        document.getElementById('loader-text').textContent = err.name === 'AbortError'
+          ? 'Koneksi timeout. Coba lagi.'
+          : `Gagal memuat: ${err.message}`;
       }
-      document.getElementById('sync-status').textContent = `Dusty Art • ${currentData.label} • ${currentData.photoCount} foto`;
-
-      rebuildFiltersForSources([currentData]);
-      loader.classList.add('hidden');
-      container.classList.remove('hidden');
-      renderActiveView();
     }
 
     async function loadAllActiveSources() {
@@ -389,28 +488,33 @@
       container.classList.add('hidden');
       document.getElementById('loader-text').textContent = 'Memuat semua koleksi aktif...';
 
-      const res = await fetch(`${GAS_API_URL}?loadAll=true`);
-      const data = await res.json();
-      if (data.error) return;
+      try {
+        const data = await fetchJson(`${GAS_API_URL}?loadAll=true`, 25000);
+        if (data.error) return;
 
-      if (typeof data.defaultSourceId === 'string') {
-        defaultSourceId = data.defaultSourceId;
+        if (typeof data.defaultSourceId === 'string') {
+          defaultSourceId = data.defaultSourceId;
+        }
+
+        loadedSourcesMap = {};
+        (data.sources || []).forEach(src => {
+          loadedSourcesMap[src.id] = src;
+        });
+        saveCache();
+
+        const list = Object.values(loadedSourcesMap);
+        if (list[0] && list[0].coverImage) {
+          document.getElementById('hero-bg').style.backgroundImage = `url('${list[0].coverImage.replace('=w2000', '=w1200')}')`;
+        }
+        document.getElementById('sync-status').textContent = `Dusty Art • All Sources (${list.length} koleksi)`;
+
+        rebuildFiltersForSources(list);
+        loader.classList.add('hidden');
+        container.classList.remove('hidden');
+        renderActiveView();
+      } catch (err) {
+        document.getElementById('loader-text').textContent = 'Gagal memuat semua koleksi.';
       }
-
-      (data.sources || []).forEach(src => {
-        loadedSourcesMap[src.id] = src;
-      });
-
-      const list = Object.values(loadedSourcesMap);
-      if (list[0] && list[0].coverImage) {
-        document.getElementById('hero-bg').style.backgroundImage = `url('${list[0].coverImage}')`;
-      }
-      document.getElementById('sync-status').textContent = `Dusty Art • All Sources (${list.length} koleksi)`;
-
-      rebuildFiltersForSources(list);
-      loader.classList.add('hidden');
-      container.classList.remove('hidden');
-      renderActiveView();
     }
 
     function refreshCurrentSource() {
@@ -426,6 +530,9 @@
       const detailSet = new Set();
 
       sourceList.forEach(src => {
+        (src.details || []).forEach(pd => {
+          if (pd) detailSet.add(pd);
+        });
         (src.venues || []).forEach(v => {
           allVenues.push({ ...v, sourceLabel: src.label });
           (v.details || []).forEach(d => {
@@ -505,16 +612,22 @@
       let totalVenues = 0;
 
       activeSources.forEach(src => {
+        const projDetails = (src.details || []).map(x => String(x).toLowerCase());
         (src.venues || []).forEach((venue, idx) => {
           if (selectedVenueId !== 'ALL' && venue.id !== selectedVenueId) return;
 
           const venueMatch = !query ||
             venue.name.toLowerCase().includes(query) ||
             (venue.description || '').toLowerCase().includes(query) ||
-            (src.label || '').toLowerCase().includes(query);
+            (src.label || '').toLowerCase().includes(query) ||
+            projDetails.some(pd => pd.includes(query));
+
+          const projectDetailMatches = activeQuickDetail !== 'ALL' &&
+            projDetails.some(pd => pd.includes(activeQuickDetail.toLowerCase()));
 
           const filteredItems = (venue.items || []).filter(item => {
             const detailMatch = activeQuickDetail === 'ALL' ||
+              projectDetailMatches ||
               item.detail.toLowerCase().includes(activeQuickDetail.toLowerCase());
             if (!detailMatch) return false;
             if (!query) return true;
@@ -568,12 +681,14 @@
             </div>
           ` : '';
 
+          const bannerImg = displayed[0].thumbUrl || displayed[0].highResUrl;
+
           const sec = document.createElement('section');
           sec.id = sectionId;
           sec.className = 'pt-8';
           sec.innerHTML = `
             <div class="parallax-section h-[52vh] md:h-[62vh] w-full flex items-center justify-center text-center text-white my-8">
-              <div class="parallax-bg" style="background-image: url('${displayed[0].highResUrl}');"></div>
+              <div class="parallax-bg" style="background-image: url('${bannerImg}');"></div>
               <div class="absolute inset-0 bg-charcoal/45 z-10"></div>
               <div class="relative z-20 px-6 max-w-3xl mx-auto">
                 <span class="text-xs tracking-[0.35em] uppercase text-gold block mb-2">Dusty Art • ${src.label} • Venue 0${idx + 1}</span>
