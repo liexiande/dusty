@@ -498,7 +498,6 @@
 
     async function handleSaveEditSource(e) {
       e.preventDefault();
-      // Jika masih ada teks yang belum ditekan tombol + Detail, masukkan juga otomatis
       const pendingDetail = document.getElementById('edit-detail-input').value.trim();
       if (pendingDetail) {
         addDetailFromInput();
